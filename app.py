@@ -144,37 +144,8 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Three looks to choose from (?look=a, b or c). The user picks one, then the others go.
-LOOK = st.query_params.get("look", "d")
-LOOKS = {
-    # A: soft mint. Light green page, white cards, pastel number cards.
-    "a": """
-.stApp, [data-testid="stHeader"] {background:#f2f7f4;}
-.kpi:nth-child(5n+1) {background:#e3f3ea; border-color:transparent;}
-.kpi:nth-child(5n+2) {background:#e6eefb; border-color:transparent;}
-.kpi:nth-child(5n+3) {background:#f0eafa; border-color:transparent;}
-.kpi:nth-child(5n+4) {background:#fcf1dc; border-color:transparent;}
-.kpi:nth-child(5n+5) {background:#fde9e3; border-color:transparent;}
-.kpi .ic {display:none;}
-.stats div {background:#fff;}
-""",
-    # B: green band. White page, a deep green band on top of each page.
-    "b": """
-.hello {background:#16775c; border-radius:18px; padding:1.6rem 1.8rem; color:#fff;}
-.hello h1 {color:#fff;} .hello p {color:#cfe7dc;}
-.stats div {background:rgba(255,255,255,.12); color:#cfe7dc;} .stats b {color:#fff;}
-.chead {background:#16775c; border-radius:18px; padding:1.3rem 1.6rem; border:none; color:#fff;}
-.chead h2, .chead .no b {color:#fff;} .chead .sub, .chead .no {color:#cfe7dc;}
-.chead .tags > span {background:rgba(255,255,255,.14); color:#fff;}
-.chead .cc {background:rgba(255,255,255,.2); color:#fff; border-color:transparent;}
-.chead .av {background:#fff !important;}
-.kpi .ic {display:block;}
-.kpi:nth-child(5n+1) .ic {--icbg:#bfe5d1;} .kpi:nth-child(5n+2) .ic {--icbg:#c7d9f6;}
-.kpi:nth-child(5n+3) .ic {--icbg:#ddd0f3;} .kpi:nth-child(5n+4) .ic {--icbg:#f6dca6;}
-.kpi:nth-child(5n+5) .ic {--icbg:#f7c3b5;}
-""",
-    # D: between A and B. Soft mint page, a light green band on top, pastel number cards.
-    "d": """
+# The look of the app: white page, indigo frame and band, cool tints on number cards.
+LOOK_CSS = """
 .stApp, [data-testid="stHeader"] {background:#ffffff;}
 .hello, .chead {background:#2f3c96; border:none; border-radius:18px; color:#fff;}
 .hello {padding:1.5rem 1.8rem;}
@@ -204,22 +175,17 @@ LOOKS = {
 /* sidebar on indigo */
 .brand .mark {background:#fff;} .brand .name {color:#fff;} .brand small {color:#c9cff3;}
 [data-testid="stSidebar"] a {color:#c9cff3 !important;}
-""",
-    # C: warm. Cream page, coloured top on each client card, coral touches.
-    "c": """
-.stApp, [data-testid="stHeader"] {background:#fbf7f1;}
-[data-testid="stSidebar"] {background:#f5efe6 !important;}
-[class*="st-key-card_"]:not([class*="st-key-card___new__"]) {border-top:6px solid var(--avfg,#16775c) !important;}
-.kpi {border-color:#efe6d8;}
-.kpi:nth-child(5n+1) {border-top:4px solid #16775c;} .kpi:nth-child(5n+2) {border-top:4px solid #2f6db3;}
-.kpi:nth-child(5n+3) {border-top:4px solid #7656a8;} .kpi:nth-child(5n+4) {border-top:4px solid #d39a2c;}
-.kpi:nth-child(5n+5) {border-top:4px solid #e0705f;}
-.kpi .ic {display:none;}
-.stats div {background:#fff; border:1px solid #efe6d8;}
-.chead {background:#fff; border:1px solid #efe6d8; border-radius:18px; padding:1.2rem 1.5rem;}
-""",
-}
-st.markdown(f"<style>{LOOKS.get(LOOK, LOOKS['a'])}</style>", unsafe_allow_html=True)
+/* simulation numbers: same size and weight as the number cards */
+[data-testid="stMetricValue"] {font-size:1.45rem !important; font-weight:600; font-variant-numeric:tabular-nums;}
+[data-testid="stMetricLabel"] p {color:#4f5a8f; font-size:.82rem;}
+/* alignment: same height for labels and texts so numbers line up */
+.kpi {display:flex; flex-direction:column;}
+.kpi .l {min-height:2.5em; line-height:1.25;}
+.cdesc {min-height:4.35em; line-height:1.45;}
+.att {align-self:flex-start;}
+[class*="st-key-flag_"][class*="_top"] .ftitle {min-height:2.6em; line-height:1.3;}
+"""
+st.markdown(f"<style>{LOOK_CSS}</style>", unsafe_allow_html=True)
 AV = [("#e6e9fc", "#3d4fb8"), ("#e3eefb", "#2a62a8"), ("#ece7fb", "#6a4fb0"), ("#e2f1f4", "#22708a"), ("#f3e6f3", "#8a4386")]
 
 
@@ -717,8 +683,8 @@ if st.session_state.mode == "compare":
                             "name": CLASS_LABELS[key][lang], "value": by_cls[key], "pct": pct(by_cls[key] / tot, lang)})
     pcol = lambda lbl: st.column_config.ProgressColumn(lbl, format="%.0f%%", min_value=0, max_value=100)  # noqa: E731
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
-        UI["k_assets"][lang]: st.column_config.NumberColumn(format="euro"),
-        UI["k_income"][lang]: st.column_config.NumberColumn(format="euro"),
+        UI["k_assets"][lang]: st.column_config.NumberColumn(UI['k_assets'][lang] + ' (€)', format="localized"),
+        UI["k_income"][lang]: st.column_config.NumberColumn(UI['k_income'][lang] + ' (€)', format="localized"),
         UI["k_tmi"][lang]: st.column_config.NumberColumn(format="%.0f%%"),
         UI["k_cash"][lang]: pcol(UI["k_cash"][lang]),
         UI["equity_share"][lang]: pcol(UI["equity_share"][lang]),
@@ -955,9 +921,9 @@ with T_PORTFOLIO:
             UI["col_gain"][lang]: r["gain"], UI["col_gain_pct"][lang]: None if r["gain_pct"] is None else r["gain_pct"] * 100,
         } for r in sorted(prow, key=lambda r: -r["value"])])
         st.dataframe(df, hide_index=True, width="stretch", column_config={
-            UI["col_value"][lang]: st.column_config.NumberColumn(format="euro"),
+            UI["col_value"][lang]: st.column_config.NumberColumn(UI["col_value"][lang], format="localized"),
             UI["col_weight"][lang]: st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100),
-            UI["col_gain"][lang]: st.column_config.NumberColumn(format="euro"),
+            UI["col_gain"][lang]: st.column_config.NumberColumn(UI["col_gain"][lang], format="localized"),
             UI["col_gain_pct"][lang]: st.column_config.NumberColumn(format="%+.0f%%")})
         st.caption(UI["pf_how"][lang])
         invested_total = sum(r["value"] for r in prow)
