@@ -149,5 +149,5 @@ Open `engine/rules.py` and find `rule_my_rule`. Steps:
 ## Next phases
 
 - **Phase 2:** fill in more countries (Switzerland, Belgium, Germany...).
-- **Phase 3:** gifts to children, risk profile (MiFID), real estate wealth tax (IFI),
-  Luxembourg tax return.
+- **Phase 3:** done: gifts to children, risk profile (MiFID), real estate wealth tax (IFI), inheritance.
+  Still to do: Luxembourg tax return.
