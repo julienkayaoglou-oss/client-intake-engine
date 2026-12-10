@@ -1,0 +1,111 @@
+# Client Intake Engine (France / Luxembourg)
+
+A wealth manager gets a new client. The client sends their **French tax notice** (avis d'impôt)
+and their **bank statement**. This tool reads both, checks the numbers, finds the topics to
+discuss, and writes a **one-page first meeting brief** for the advisor.
+
+All data in this project is **fictional**.
+
+---
+
+## How it works (5 steps)
+
+| Step | What happens | Who does it | File |
+|---|---|---|---|
+| 1. Read | Take the text out of the PDF | Python (pdfplumber) | `engine/pdf_reader.py` |
+| 2. Extract | Find the numbers and fill a fixed form | **AI** (Claude) | `engine/extractor.py`, `engine/schema.py` |
+| 3. Check | Redo the document's math to catch AI mistakes | Python | `engine/validator.py` |
+| 4. Flag | Fixed rules find the topics for the advisor | Python, **no AI** | `engine/rules.py` |
+| 5. Write | Turn facts and flags into a one-page brief | **AI** (Claude) | `engine/brief.py` |
+
+The client form (age, nationality, country of work, children) is filled by the advisor in the
+dashboard, because these facts are not on the documents.
+
+**Why is step 4 not AI?** A bank must explain every decision. A fixed rule gives the same
+answer every time, can be tested, and shows its source. The AI is used only where it is
+strong: reading messy documents (step 2) and writing clear text (step 5).
+
+---
+
+## The 8 advisor flags
+
+| # | Flag | Fires when | Kind |
+|---|---|---|---|
+| 1 | Retirement plan (PER) | Marginal tax rate ≥ 30% and unused PER room on the tax notice | law + policy |
+| 2 | Investment income at 31.4% | More than €2,000 of dividends, interest and gains taxed at the flat tax | law + policy |
+| 3 | High income surcharge | Revenu fiscal de référence > €250,000 (single) / €500,000 (couple) | law |
+| 4 | Too much in one company | One stock > 10% of all assets | policy |
+| 5 | Too much cash | Cash > 10% of all assets | policy |
+| 6 | Assurance-vie and age 70 | Client is 60-69 (window closing) or 70+ | law + policy |
+| 7 | Open a PEA early | French resident with shares in a normal account and no PEA | law |
+| 8 | International client | Client is a citizen of, lives in, or works in another country | country table |
+
+**Every number has a source** in `engine/sources.py`: its value, "law" or "policy", a link,
+and the date it was checked. The dashboard shows them in the **Sources** tab.
+"Policy" numbers are our own choices: you must be able to explain why you chose them.
+
+**Countries** are in `engine/countries.py`. Luxembourg and the USA are filled in.
+Switzerland, Belgium, Germany, Italy, Spain, the Netherlands, Liechtenstein and Canada are
+listed as "to research": the engine tells the advisor to check them manually instead of
+inventing anything.
+
+---
+
+## Setup on your computer (one time)
+
+1. **Install Python** 3.11 or newer from python.org (on Windows, tick "Add Python to PATH").
+2. Open a terminal in this folder and run:
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate        (Windows)
+   source .venv/bin/activate     (Mac)
+   pip install -r requirements.txt
+   ```
+3. **Try it without any AI** (uses the sample client):
+   ```
+   streamlit run app.py
+   ```
+   Your browser opens the dashboard.
+4. **Connect the AI** (only needed to read your own PDFs and write the brief). Pick one:
+   - **Option A (simplest):** install Anthropic's command line tool `ant` and run `ant auth login`.
+     You sign in with your Claude Console account in the browser. No key to copy.
+   - **Option B:** create an API key at console.anthropic.com. Copy `.env.example` to a new file
+     called `.env` and paste the key after `ANTHROPIC_API_KEY=`.
+     The `.env` file stays on your computer and is never uploaded (it is in `.gitignore`).
+     **Never paste your key in a chat or in the code.**
+
+## Run the tests
+```
+pytest
+```
+Each test checks one rule. If someone breaks a rule by mistake, a test turns red.
+
+## Make the sample documents again
+```
+python sample_data/make_samples.py
+```
+
+---
+
+## Add your own rule (optional)
+
+Open `engine/rules.py` and find `rule_my_rule`. Steps:
+1. Add your threshold to `engine/sources.py`, with its source and "law" or "policy".
+2. Write the check: look at `c.avis`, `c.statement` or `c.profile`.
+3. Return a `Flag(...)` if it fires, or `None`.
+4. Add a test in `tests/test_engine.py`.
+
+---
+
+## Known limits (good to say in an interview)
+
+- Scanned PDFs (photos of paper) are not supported yet: they need OCR.
+- The marginal tax rate ignores the family quotient cap (simplification).
+- The sample tax notice is a simplified fictional layout, not the real DGFiP form.
+- Not investment advice. A tool to prepare a meeting, the advisor decides.
+
+## Next phases
+
+- **Phase 2:** fill in more countries (Switzerland, Belgium, Germany...).
+- **Phase 3:** gifts to children, risk profile (MiFID), real estate wealth tax (IFI),
+  Luxembourg tax return.

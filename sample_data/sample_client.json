@@ -1,0 +1,151 @@
+{
+  "profile": {
+    "people": [
+      {
+        "name": "Thomas Mercier",
+        "age": 52,
+        "nationalities": [
+          "FR"
+        ],
+        "country_of_residence": "FR",
+        "country_of_work": "LU"
+      },
+      {
+        "name": "Hélène Mercier",
+        "age": 49,
+        "nationalities": [
+          "FR",
+          "US"
+        ],
+        "country_of_residence": "FR",
+        "country_of_work": "FR"
+      }
+    ],
+    "children": 2
+  },
+  "avis": {
+    "declarants": "MERCIER Thomas et MERCIER Hélène",
+    "annee_revenus": 2025,
+    "situation_famille": "marie_pacse",
+    "nombre_parts": 3.0,
+    "salaires": 62000,
+    "revenus_source_etrangere": 98000,
+    "pays_revenus_etrangers": "LU",
+    "revenus_capitaux_mobiliers": 5400,
+    "plus_values_mobilieres": 3200,
+    "revenus_fonciers": null,
+    "revenu_brut_global": 144000,
+    "charges_deductibles": 4000,
+    "revenu_imposable": 140000,
+    "revenu_fiscal_reference": 152600,
+    "impot_net": 10631,
+    "prelevements_sociaux": 1479,
+    "plafond_per_declarant1": 9800,
+    "plafond_per_declarant2": 14200
+  },
+  "statement": {
+    "bank_name": "Banque Exemple (fictional)",
+    "client_names": "M. et Mme Thomas et Hélène MERCIER",
+    "statement_date": "2026-11-30",
+    "accounts": [
+      {
+        "account_name": "Compte courant joint",
+        "account_type": "compte_courant",
+        "owner": "Joint",
+        "opening_date": null,
+        "total_value": 18500,
+        "cash_value": 18500,
+        "positions": []
+      },
+      {
+        "account_name": "Livret A",
+        "account_type": "livret",
+        "owner": "Hélène Mercier",
+        "opening_date": null,
+        "total_value": 22950,
+        "cash_value": 22950,
+        "positions": []
+      },
+      {
+        "account_name": "Compte-titres joint",
+        "account_type": "compte_titres",
+        "owner": "Joint",
+        "opening_date": "2016-05-02",
+        "total_value": 181500,
+        "cash_value": 3600,
+        "positions": [
+          {
+            "name": "TotalEnergies SE",
+            "isin": "FR0000120271",
+            "asset_class": "equity",
+            "market_value": 52000,
+            "cost_basis": 38000
+          },
+          {
+            "name": "Air Liquide",
+            "isin": "FR0000120073",
+            "asset_class": "equity",
+            "market_value": 21400,
+            "cost_basis": 15900
+          },
+          {
+            "name": "ETF MSCI World (fictional fund)",
+            "isin": null,
+            "asset_class": "fund",
+            "market_value": 96300,
+            "cost_basis": 71000
+          },
+          {
+            "name": "Kering",
+            "isin": "FR0000121485",
+            "asset_class": "equity",
+            "market_value": 8200,
+            "cost_basis": 19500
+          }
+        ]
+      },
+      {
+        "account_name": "Assurance-vie Horizon",
+        "account_type": "assurance_vie",
+        "owner": "Hélène Mercier",
+        "opening_date": "2014-03-12",
+        "total_value": 125000,
+        "cash_value": 0,
+        "positions": [
+          {
+            "name": "Fonds euros",
+            "isin": null,
+            "asset_class": "fonds_euros",
+            "market_value": 85000,
+            "cost_basis": null
+          },
+          {
+            "name": "UC Actions Monde (fictional fund)",
+            "isin": null,
+            "asset_class": "fund",
+            "market_value": 40000,
+            "cost_basis": null
+          }
+        ]
+      },
+      {
+        "account_name": "PER Individuel",
+        "account_type": "per",
+        "owner": "Hélène Mercier",
+        "opening_date": "2023-01-10",
+        "total_value": 31000,
+        "cash_value": 0,
+        "positions": [
+          {
+            "name": "Gestion pilotée Équilibre (fictional)",
+            "isin": null,
+            "asset_class": "fund",
+            "market_value": 31000,
+            "cost_basis": null
+          }
+        ]
+      }
+    ],
+    "grand_total": 378950
+  }
+}
