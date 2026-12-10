@@ -268,6 +268,19 @@ class TaxInputs(BaseModel):
     adult_children: list[AdultChild] = Field(default_factory=list)
 
 
+class Purchase(BaseModel):
+    """A share bought in the past (track record). The app finds the price, the splits and the dividends."""
+    symbol: str = Field(description="Yahoo ticker, e.g. NVDA, MC.PA")
+    name: str = ""
+    date: str = Field(description="Purchase date YYYY-MM-DD")
+    quantity: float = Field(description="Number of shares bought that day")
+    price: Optional[float] = Field(None, description="Price paid per share, if known (otherwise the close of that day)")
+    fees: float = Field(0, description="Purchase fees in euros")
+    wrapper: Literal["cto", "pea"] = "cto"
+    current_price: Optional[float] = Field(None, description="Price today, typed by hand if the share is not found")
+    currency: Optional[str] = Field(None, description="Currency, if typed by hand")
+
+
 class ClientProfile(BaseModel):
     people: list[Person]
     children: int = 0
@@ -295,6 +308,7 @@ class ClientProfile(BaseModel):
     gifts: list[Gift] = Field(default_factory=list)
     onboarding: Optional[Onboarding] = None
     tax: TaxInputs = Field(default_factory=TaxInputs)
+    purchases: list[Purchase] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

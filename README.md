@@ -27,6 +27,10 @@ The AI is switched off on the public demo, so it costs nothing.
   10% or real work costs (official km scale), attach an adult child or give a deductible allowance, credits for help
   at home and childcare, withholding tax rate (household, individual, neutral). All numbers from the official 2026
   aide-mémoire (2025 income).
+- **Track record (Portfolio tab, `engine/track.py`):** type a share, the day it was bought and how many shares.
+  The app finds the price of that day, applies every split since (15 Nvidia shares of 2011 = 600 today), adds the
+  dividends, and shows the value today, the gain, the return per year, the same money in an index (CAC 40, S&P 500,
+  MSCI World), and the tax if sold (flat tax or PEA). Month-by-month chart and a slide in the presentation.
 - **Know the client tab:**
   - *Personal map (interactive):* the family, what each person owns alone or together, companies, the loans, and who
     receives each assurance-vie. Hover to light up the links, click for the details, buttons to hide a group. Plain SVG

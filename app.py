@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 from engine.brief import quick_brief
 from engine.countries import COUNTRIES, COUNTRY_CHOICES
 from engine.i18n import LANGS, country, money, pct, t
-from engine import incometax as itx, livenews, market as mkt, strategy
+from engine import incometax as itx, livenews, market as mkt, strategy, track
 from engine.presentation import build_pdf, build_pptx
 from engine.portfolio import MARKETS, SECTORS, annual_income, apply_live, positions_table
 from engine import simulate as sim
@@ -982,6 +982,33 @@ banner_slot.markdown(f'''<div class="chead" style="--avbg:{_bg};--avfg:{_fg}"><d
 news_items = relevant_news(client, lang)
 
 # ---- CLIENT PRESENTATION (PowerPoint and PDF) -------------------------------
+@st.cache_data(ttl=6 * 3600, show_spinner=False)
+def track_cached(purchases_json: str, bench: str, fake: bool):
+    from engine.schema import Purchase as _P
+    ps = [_P(**x) for x in json.loads(purchases_json)]
+    b = track.basket(ps, bench)
+    return b, track.curve(ps, b["rows"], bench)
+
+
+def deck_track():
+    """Slide 'track record' when the client has past purchases (prices from Yahoo, cached)."""
+    if not profile.purchases:
+        return None
+    try:
+        b_, _ = track_cached(json.dumps([x.model_dump() for x in profile.purchases], sort_keys=True), "world", mkt.FAKE)
+    except Exception:
+        return None
+    ok = sorted([r for r in b_["rows"] if r.get("found")], key=lambda r: -r["value"])
+    if not ok:
+        return None
+    t_ = b_["total"]
+    kk = UI["tr_kpi"][lang]
+    return {"title": UI["pf_tabs"][lang][1], "kicker": UI["tr_kpi_sub"][lang][0].format(d=date_txt(t_["first"], lang)),
+            "hero": [(kk[0], money(t_["cost"], lang), ""), (kk[1], money(t_["value"], lang), ""),
+                     (kk[2], money(t_["gain"], lang), UI["tr_kpi_sub"][lang][2].format(p=pct(t_["gain_pct"], lang)))],
+            "rows": [(r["name"], date_txt(r["date"], lang), money(r["value"], lang), pct(r["gain_pct"], lang), r["value"]) for r in ok]}
+
+
 def make_deck():
     from engine.presentation import short
     from datetime import date
@@ -1009,6 +1036,7 @@ def make_deck():
         "top_note": live_txt,
         "topics": [((f.priority, UI[f.priority.upper()][lang]), f.title, short(f.reason, 115)) for f in flags[:3]],
         "news": [(date_txt(n["date"], lang), n["title"][lang], short(" ".join(n["why"]), 130)) for n in news_items[:3]],
+        "track": deck_track(),
         "sources_lines": [UI["deck_src1"][lang], UI["deck_src2"][lang], UI["deck_src3"][lang], UI["news_rule"][lang],
                           UI["past_perf"][lang]],
     }
@@ -1031,10 +1059,12 @@ _tab_labels = [UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", 
                UI["t_portfolio"][lang], UI["t_know"][lang], f"{UI['t_news'][lang]} ({len(news_items)})",
                UI["t_sim"][lang], UI["t_estate"][lang], UI["t_brief2"][lang], UI["t_file"][lang]]
 _goto = st.session_state.get(f"tab_{cid}")
-_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[5], "kyc": _tab_labels[5],
+_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[5], "kyc": _tab_labels[5], "track": _tab_labels[4],
                 "follow": _tab_labels[9]}.get(_goto) or (_tab_labels[3] if str(_goto).startswith("tax") else None)
 tabs = st.tabs(_tab_labels, default=_tab_default)
 T_OVERVIEW, T_FLAGS, T_BILAN, T_TAX, T_PORTFOLIO, T_KNOW, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
+with T_PORTFOLIO:
+    PF_NOW, PF_HIST = st.tabs(UI["pf_tabs"][lang], default=UI["pf_tabs"][lang][1] if _goto == "track" else None)
 with T_TAX:
     _txt = UI["tx_t"][lang]
     _txd = {"tax_rent": _txt[1], "tax_work": _txt[2], "tax_family": _txt[3], "tax_credits": _txt[4]}.get(_goto)
@@ -1220,7 +1250,7 @@ with T_DATA:
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 # ---- PORTFOLIO --------------------------------------------------------------
-with T_PORTFOLIO:
+with PF_NOW:
     st.caption(UI["pf_caption"][lang])
     prow = positions_table(statement)
     if not prow:
@@ -2038,8 +2068,139 @@ with T_PRO:
                                     UI["c_risk"][lang]: st.column_config.ProgressColumn(min_value=0, max_value=7, format="%d")})
         st.caption(UI["ade_rule"][lang])
 
+# ---- TRACK RECORD: what are past purchases worth today? -----------------------
+with PF_HIST:
+    st.caption(UI["tr_intro"][lang])
+    _pur = [x.model_dump() for x in profile.purchases]
+    # 1. find a share and add it
+    with st.container(border=True):
+        q1, q2, q3, q4 = st.columns([4, 2, 2, 1.3], vertical_alignment="bottom")
+        _q = q1.text_input(UI["tr_search"][lang], key=f"{cid}_tr_q", placeholder="Nvidia, LVMH, AAPL...")
+        _hits = mkt.search(_q) if _q else []
+        from datetime import date as _dt
+        _d = q2.date_input(UI["tr_date"][lang], _dt(2015, 1, 2), min_value=_dt(1990, 1, 1), max_value=_dt.today(),
+                           format="DD/MM/YYYY", key=f"{cid}_tr_d")
+        _n = q3.number_input(UI["tr_qty"][lang], 0.0, value=10.0, step=1.0, format="%.0f", key=f"{cid}_tr_n")
+        _pick = None
+        if _hits:
+            _pick = st.radio(UI["tr_search"][lang], range(len(_hits)), horizontal=True, label_visibility="collapsed",
+                             format_func=lambda i: f'{_hits[i]["name"]} ({_hits[i]["symbol"]}, {_hits[i]["exchange"]})',
+                             key=f"{cid}_tr_pick")
+        if q4.button(UI["tr_add"][lang], key=f"{cid}_tr_add", type="primary", disabled=not _hits, width="stretch"):
+            h_ = _hits[_pick or 0]
+            _pur.append({"symbol": h_["symbol"], "name": h_["name"], "date": _d.isoformat(), "quantity": _n,
+                         "wrapper": "pea" if mkt.market_of(h_["symbol"]) in ("FR", "EU") else "cto"})
+            save_profile("purchases", _pur, "track")
+    # 2. the list, editable
+    with st.expander(UI["tr_edit_t"][lang] + f" ({len(_pur)})", icon=":material/edit:"):
+        ci_ = UI["tr_cols_in"][lang]
+        wr_ = UI["tr_wrappers"][lang]
+        ed_ = st.data_editor(pd.DataFrame([{**x, "wrapper": wr_[x["wrapper"]]} for x in _pur],
+                                          columns=["symbol", "name", "date", "quantity", "price", "fees", "wrapper", "current_price", "currency"]),
+                             num_rows="dynamic", width="stretch", key=f"{cid}_tr_ed",
+                             column_config={"symbol": st.column_config.TextColumn(ci_[0], required=True),
+                                            "name": st.column_config.TextColumn(ci_[1]),
+                                            "date": st.column_config.TextColumn(ci_[2], help="AAAA-MM-JJ"),
+                                            "quantity": st.column_config.NumberColumn(ci_[3], min_value=0, format="%g"),
+                                            "price": st.column_config.NumberColumn(ci_[4], min_value=0, help=UI["tr_in_help"][lang]),
+                                            "fees": st.column_config.NumberColumn(ci_[5], min_value=0, default=0),
+                                            "wrapper": st.column_config.SelectboxColumn(ci_[6], options=list(wr_.values()), default=wr_["cto"]),
+                                            "current_price": st.column_config.NumberColumn(ci_[7], min_value=0),
+                                            "currency": st.column_config.SelectboxColumn(ci_[8], options=["EUR", "USD", "CHF", "GBP"])})
+        if st.button(UI["save"][lang], key=f"{cid}_tr_save", type="primary"):
+            back = {v: k for k, v in wr_.items()}
+            rows_ = []
+            for _, r_ in ed_.iterrows():
+                if not r_.get("symbol") or pd.isna(r_.get("quantity")) or not r_.get("date"):
+                    continue
+                num = lambda v: None if v is None or pd.isna(v) else float(v)
+                rows_.append({"symbol": str(r_["symbol"]).strip().upper(), "name": r_.get("name") or "", "date": str(r_["date"])[:10],
+                              "quantity": float(r_["quantity"]), "price": num(r_.get("price")), "fees": num(r_.get("fees")) or 0,
+                              "wrapper": back.get(r_.get("wrapper"), "cto"), "current_price": num(r_.get("current_price")),
+                              "currency": None if not r_.get("currency") or pd.isna(r_.get("currency")) else r_["currency"]})
+            save_profile("purchases", rows_, "track")
+    if not _pur:
+        st.info(UI["tr_empty"][lang])
+    else:
+        _bk = st.segmented_control(UI["tr_bench"][lang], list(track.BENCHMARKS), default="world", key=f"{cid}_tr_b",
+                                   format_func=lambda k: track.BENCHMARKS[k][1]) or "world"
+        with st.spinner("…"):
+            TB, TC = track_cached(json.dumps(_pur, sort_keys=True), _bk, mkt.FAKE)
+        tt = TB["total"]
+        ok_ = [r for r in TB["rows"] if r.get("found")]
+        lost = [r["symbol"] for r in TB["rows"] if not r.get("found")]
+        if lost:
+            st.warning(UI["tr_not_found"][lang].format(s=", ".join(lost)), icon=":material/search_off:")
+        if ok_:
+            kk, ksub = UI["tr_kpi"][lang], UI["tr_kpi_sub"][lang]
+            kpi_cards([(kk[0], money(tt["cost"], lang), ksub[0].format(d=date_txt(tt["first"], lang)), False),
+                       (kk[1], money(tt["value"], lang), ksub[1].format(n=len(ok_)), False),
+                       (kk[2], money(tt["gain"], lang), ksub[2].format(p=pct(tt["gain_pct"], lang)), tt["gain"] < 0),
+                       (kk[3], money(tt["dividends"], lang), ksub[3], False),
+                       (kk[4], pct(track.annual(tt["total_pct"], tt["years"]), lang, 1), ksub[4], False)], cols=5)
+            cc_ = UI["tr_cols"][lang]
+            num0 = lambda x: (f"{x:,.0f}".replace(",", " ") if lang == "fr" else f"{x:,.0f}".replace(",", ".") if lang == "de" else f"{x:,.0f}")
+            def px(v, cur):
+                s_ = f"{v:,.2f}"
+                s_ = s_.replace(",", " ").replace(".", ",") if lang == "fr" else s_.replace(",", "X").replace(".", ",").replace("X", ".") if lang == "de" else s_
+                return f"{s_} {cur}"
+            st.dataframe(pd.DataFrame([{
+                cc_[0]: r["name"], cc_[1]: date_txt(r["date"], lang),
+                cc_[2]: f'{r["quantity"]:g} → {num0(r["shares_now"])}',
+                cc_[3]: px(r["paid"], r["currency"]), cc_[4]: px(r["price_now"], r["currency"]),
+                cc_[5]: money(r["cost"], lang), cc_[6]: money(r["value"], lang), cc_[7]: money(r["dividends"], lang),
+                cc_[8]: pct(r["gain_pct"], lang), cc_[9]: pct(r["cagr"], lang, 1)}
+                for r in ok_]), hide_index=True, width="stretch",
+                column_config={c_: st.column_config.TextColumn(alignment="right") for c_ in cc_[2:10]})
+            if len(ok_) > 1:
+                st.caption(UI["tr_best"][lang].format(b=TB["best"]["name"], p=pct(TB["best"]["total_pct"], lang),
+                                                      w=TB["worst"]["name"], q=pct(TB["worst"]["total_pct"], lang)))
+            # chart
+            st.markdown(f'<div class="section">{UI["tr_chart_t"][lang]}</div>', unsafe_allow_html=True)
+            ser = UI["tr_series"][lang]
+            bname = track.BENCHMARKS[_bk][1]
+            long_ = []
+            for pt in TC:
+                long_.append({"m": pt["month"] + "-01", "s": ser["value"], "v": pt["value"]})
+                long_.append({"m": pt["month"] + "-01", "s": ser["invested"], "v": pt["invested"]})
+                if "bench" in pt:
+                    long_.append({"m": pt["month"] + "-01", "s": bname, "v": pt["bench"]})
+            if long_:
+                dfc = pd.DataFrame(long_)
+                order = [ser["value"], bname, ser["invested"]]
+                ch = alt.Chart(dfc).mark_line(strokeWidth=2).encode(
+                    x=alt.X("m:T", title=None, axis=alt.Axis(format="%Y", grid=False)),
+                    y=alt.Y("v:Q", title=None, axis=alt.Axis(format="~s")),
+                    color=alt.Color("s:N", title=None, sort=order,
+                                    scale=alt.Scale(domain=order, range=["#2f3c96", "#7fa7e0", "#9aa1b5"]),
+                                    legend=alt.Legend(orient="top")),
+                    strokeDash=alt.condition(alt.datum.s == ser["invested"], alt.value([5, 4]), alt.value([0])),
+                    tooltip=[alt.Tooltip("m:T", format="%m/%Y", title=""), alt.Tooltip("s:N", title=""),
+                             alt.Tooltip("v:Q", format=",.0f", title="€")]).properties(height=320)
+                st.altair_chart(ch, width="stretch")
+            # comparison and tax
+            bb = TB["bench"]
+            if bb and bb.get("ok"):
+                st.markdown("- " + UI["tr_bench_line"][lang].format(
+                    b=bb["label"], v=money(bb["value"], lang), g=pct(bb["gain_pct"], lang), c=pct(bb["cagr"], lang, 1),
+                    sv=money(tt["value"] + tt["dividends"], lang), sg=pct(tt["total_pct"], lang),
+                    sc=pct(track.annual(tt["total_pct"], tt["years"]), lang, 1)))
+            else:
+                st.caption(UI["tr_bench_fail"][lang])
+            st.markdown("- " + UI["tr_tax_line"][lang].format(t=money(tt["tax"], lang), n=money(tt["net_if_sold"], lang)))
+            with st.expander(UI["tr_splits_t"][lang], icon=":material/call_split:"):
+                for r in ok_:
+                    if r["splits"]:
+                        sp_ = ", ".join(UI["tr_split_one"][lang].format(r=f"{x:g}", d=date_txt(d, lang)) for d, x in r["splits"])
+                        st.markdown("- " + UI["tr_split_line"][lang].format(n=f'{r["name"]} ({r["quantity"]:g})', s=sp_,
+                                                                            a=num0(r["shares_now"])))
+                    else:
+                        st.markdown(f'- {r["name"]} : {UI["tr_no_split"][lang]}' if lang == "fr" else f'- {r["name"]}: {UI["tr_no_split"][lang]}')
+            st.caption(UI["tr_bench_note"][lang])
+        st.caption(UI["tr_note"][lang])
+
 # ---- FEES (end of the Portfolio tab) -----------------------------------------
-with T_PORTFOLIO:
+with PF_NOW:
     st.markdown(f'<div class="section">{UI["fee_t"][lang]}</div>', unsafe_allow_html=True)
     kpi_cards([(UI["fee_year"][lang], money(fee_r["per_year"], lang), UI["fee_year_sub"][lang], False),
                (UI["fee_avg"][lang], rate_txt(fee_r["avg"], lang), UI["fee_avg_sub"][lang], False),

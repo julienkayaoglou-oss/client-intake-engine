@@ -103,6 +103,27 @@ def _slides(deck):
               ("text", 11.75, y + 0.03, 0.9, 0.5, money_txt, 12, False, MUTED, "right")]
     slides.append(s)
 
+    # 4b. Track record: what past purchases are worth today (only if the client has some)
+    tr = deck.get("track")
+    if tr:
+        s = page(tr["title"], tr["kicker"])
+        for i, (lbl, val, sub) in enumerate(tr["hero"][:3]):
+            x = 0.7 + i * (cw + gap)
+            s += [("rect", x, 1.95, cw, 1.55, TINTS[i % 3], 0.12),
+                  ("text", x + 0.3, 2.1, cw - 0.6, 0.4, lbl, 13, False, LABEL, "left"),
+                  ("text", x + 0.3, 2.5, cw - 0.6, 0.6, val, 26, True, INK, "left"),
+                  ("text", x + 0.3, 3.05, cw - 0.6, 0.4, sub, 11, False, MUTED, "left")]
+        top = max((w for *_, w in tr["rows"]), default=1) or 1
+        for i, (name, when, value_txt, pct_txt, w) in enumerate(tr["rows"][:5]):
+            y = 3.85 + i * 0.58
+            s += [("text", 0.7, y, 3.3, 0.45, name, 15, False, INK, "left"),
+                  ("text", 4.0, y + 0.03, 1.6, 0.45, when, 11, False, MUTED, "left"),
+                  ("rect", 5.7, y + 0.06, 4.6, 0.28, TRACK, 0.05),
+                  ("rect", 5.7, y + 0.06, max(4.6 * w / top, 0.06), 0.28, _hex(PALETTE[0]), 0.05),
+                  ("text", 10.4, y, 1.15, 0.45, pct_txt, 14, True, INK, "right"),
+                  ("text", 11.55, y + 0.03, 1.1, 0.45, value_txt, 11, False, MUTED, "right")]
+        slides.append(s)
+
     # 5. Three topics for the meeting
     s = page(L["topics"])
     for i, (prio, title_, line) in enumerate(deck["topics"][:3]):

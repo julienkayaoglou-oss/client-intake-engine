@@ -464,3 +464,23 @@ def test_credits_cap_and_withholding():
     assert r["home"] + r["child"] - r["niches_cut"] <= 10_000
     w = it.withholding(ClientFile(**load("mercier")))
     assert 0 < w["household"] < 0.45 and w["neutral"][0]["rate"] == 0.138
+
+
+def test_track_record_splits_dividends_and_tax(monkeypatch):
+    from engine import market as mkt, track
+    from engine.schema import Purchase
+    monkeypatch.setattr(mkt, "FAKE", True)
+    p = Purchase(symbol="NVDA", name="Nvidia", date="2011-03-14", quantity=15)
+    r = track.line(p)
+    assert r["found"] and r["factor"] == 40 and r["shares_now"] == 600  # 4:1 in 2021, 10:1 in 2024
+    assert abs(r["cost"] - 15 * r["paid"] * r["fx0"]) < 0.01
+    assert abs(r["value"] - 600 * r["price_now"] * r["fx1"]) < 0.01
+    assert r["tax"]["rate"] == 0.314 and r["cagr"] > 0
+    pea = track.line(Purchase(symbol="MC.PA", date="2015-06-01", quantity=20, wrapper="pea"))
+    assert pea["tax"]["rate"] in (0.0, 0.186)  # PEA over 5 years: social charges only
+    manual = track.line(Purchase(symbol="DANGOTE", date="2020-01-02", quantity=100, price=10, current_price=25,
+                                 currency="EUR"))
+    assert manual["found"] and manual["cost"] == 1000 and manual["value"] == 2500
+    b = track.basket([p, pea_p := Purchase(symbol="AAPL", date="2012-09-20", quantity=10)], "cac40")
+    assert b["bench"]["ok"] and b["total"]["cost"] > 0
+    assert abs(track.annual(1.0, 1) - 1.0) < 1e-9 and abs(track.annual(3.0, 2) - 1.0) < 1e-9

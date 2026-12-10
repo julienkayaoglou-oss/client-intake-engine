@@ -238,7 +238,37 @@
         "lycee": 1
       },
       "gifts_66": 600
-    }
+    },
+    "purchases": [
+      {
+        "symbol": "NVDA",
+        "name": "Nvidia",
+        "date": "2011-03-14",
+        "quantity": 15,
+        "wrapper": "cto"
+      },
+      {
+        "symbol": "AAPL",
+        "name": "Apple",
+        "date": "2012-09-20",
+        "quantity": 10,
+        "wrapper": "cto"
+      },
+      {
+        "symbol": "MC.PA",
+        "name": "LVMH",
+        "date": "2015-06-01",
+        "quantity": 20,
+        "wrapper": "pea"
+      },
+      {
+        "symbol": "TTE.PA",
+        "name": "TotalEnergies",
+        "date": "2016-02-10",
+        "quantity": 40,
+        "wrapper": "pea"
+      }
+    ]
   },
   "avis": {
     "salaires": 62000,

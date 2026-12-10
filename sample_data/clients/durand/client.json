@@ -210,7 +210,23 @@
       "home_help": 9000,
       "gifts_66": 5000,
       "gifts_75": 1500
-    }
+    },
+    "purchases": [
+      {
+        "symbol": "AI.PA",
+        "name": "Air Liquide",
+        "date": "2008-10-15",
+        "quantity": 120,
+        "wrapper": "cto"
+      },
+      {
+        "symbol": "MC.PA",
+        "name": "LVMH",
+        "date": "2009-03-10",
+        "quantity": 60,
+        "wrapper": "cto"
+      }
+    ]
   },
   "avis": {
     "salaires": null,

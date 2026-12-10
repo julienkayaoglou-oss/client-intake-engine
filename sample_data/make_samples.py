@@ -317,9 +317,21 @@ TAX = {
     "martin": {},
 }
 
+# Shares bought in the past (track record). Fictional purchases of real listed companies.
+PURCHASES = {
+    "mercier": [{"symbol": "NVDA", "name": "Nvidia", "date": "2011-03-14", "quantity": 15, "wrapper": "cto"},
+                {"symbol": "AAPL", "name": "Apple", "date": "2012-09-20", "quantity": 10, "wrapper": "cto"},
+                {"symbol": "MC.PA", "name": "LVMH", "date": "2015-06-01", "quantity": 20, "wrapper": "pea"},
+                {"symbol": "TTE.PA", "name": "TotalEnergies", "date": "2016-02-10", "quantity": 40, "wrapper": "pea"}],
+    "durand": [{"symbol": "AI.PA", "name": "Air Liquide", "date": "2008-10-15", "quantity": 120, "wrapper": "cto"},
+               {"symbol": "MC.PA", "name": "LVMH", "date": "2009-03-10", "quantity": 60, "wrapper": "cto"}],
+    "martin": [],
+}
+
 if __name__ == "__main__":
     for cid, client in CLIENTS.items():
         client["profile"]["tax"] = TAX[cid]
+        client["profile"]["purchases"] = PURCHASES[cid]
         folder = OUT / cid
         folder.mkdir(parents=True, exist_ok=True)
         make_avis(client, folder / "avis_impot.pdf")

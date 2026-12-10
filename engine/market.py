@@ -40,9 +40,13 @@ def _fake_seed(sym):
     return sum(ord(ch) for ch in sym)
 
 
+FAKE_NOW = {"NVDA": 180, "AAPL": 280, "MC.PA": 620, "TTE.PA": 58, "AI.PA": 175, "^FCHI": 8100, "^GSPC": 6800,
+            "IWDA.AS": 110}
+
+
 def _fake_history(sym, days=365):
     seed = _fake_seed(sym)
-    base = 40 + seed % 300
+    base = FAKE_NOW.get(sym, 40 + seed % 300)
     today = datetime.now(timezone.utc).date()
     out = []
     for i in range(days, -1, -1):
@@ -167,3 +171,123 @@ def market_of(symbol: str):
     if end in ("AS", "DE", "MI", "MC", "BR", "SW", "L", "LS", "VI", "ST", "CO", "HE", "IR", "OL", "F"):
         return "EU"
     return "OTHER"
+
+
+# ---------------------------------------------------------------------------
+# Long history: what was a share worth on a given day, splits and dividends since then.
+# Yahoo prices ("Close", auto_adjust=False) and dividends are already adjusted for later splits:
+#   price paid for 1 share at the time = adjusted price x all later splits.
+# ---------------------------------------------------------------------------
+FAKE_SPLITS = {"NVDA": [("2000-06-27", 2.0), ("2001-09-12", 2.0), ("2006-04-07", 2.0), ("2007-09-11", 1.5),
+                        ("2021-07-20", 4.0), ("2024-06-10", 10.0)],
+               "AAPL": [("2005-02-28", 2.0), ("2014-06-09", 7.0), ("2020-08-31", 4.0)]}
+
+
+def _fake_monthly(sym, start: str):
+    """Fake month-end prices from `start` to today, growing like a stock (offline tests only)."""
+    seed = _fake_seed(sym)
+    growth = {"NVDA": 0.45, "AAPL": 0.22, "^FCHI": 0.035, "^GSPC": 0.09, "IWDA.AS": 0.08}.get(sym, 0.03 + (seed % 9) / 100)
+    now = _fake_history(sym, 5)[-1][1]
+    d0 = datetime.fromisoformat(start).date().replace(day=1)
+    today = datetime.now(timezone.utc).date()
+    out = []
+    y, m = d0.year, d0.month
+    while (y, m) <= (today.year, today.month):
+        years_ago = (today.year - y) + (today.month - m) / 12
+        p = now / math.exp(growth * years_ago) * (1 + 0.08 * math.sin((seed + y * 12 + m) / 5) * min(years_ago, 1))
+        out.append((f"{y:04d}-{m:02d}-01", round(p, 4)))
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return out
+
+
+def monthly(sym: str, start: str):
+    """Month by month adjusted price since `start` (YYYY-MM-DD): list of (date, price)."""
+    if FAKE:
+        return _fake_monthly(sym, start)
+    try:
+        df = _yf().Ticker(sym).history(start=start, interval="1mo", auto_adjust=False, timeout=15)
+        return [(i.strftime("%Y-%m-%d"), float(v)) for i, v in df["Close"].dropna().items()]
+    except Exception:
+        return []
+
+
+def price_on(sym: str, day: str):
+    """Adjusted close on that day (or the next trading day) and currency, or None."""
+    if FAKE:
+        hist = _fake_monthly(sym, day)
+        return {"price": hist[0][1], "currency": "USD" if "." not in sym and not sym.startswith("^F") else "EUR",
+                "date": day} if hist else None
+    try:
+        d = datetime.fromisoformat(day)
+        t = _yf().Ticker(sym)
+        df = t.history(start=d.strftime("%Y-%m-%d"), end=(d + timedelta(days=10)).strftime("%Y-%m-%d"),
+                       auto_adjust=False, timeout=15)
+        s = df["Close"].dropna()
+        if s.empty:
+            return None
+        cur = None
+        try:
+            cur = t.fast_info["currency"]
+        except Exception:
+            pass
+        price = float(s.iloc[0])
+        if cur == "GBp":
+            price, cur = price / 100, "GBP"
+        return {"price": price, "currency": cur or "USD", "date": s.index[0].strftime("%Y-%m-%d")}
+    except Exception:
+        return None
+
+
+def splits_since(sym: str, day: str):
+    """All splits after that day: list of (date, ratio)."""
+    if FAKE:
+        return [(d, r) for d, r in FAKE_SPLITS.get(sym, []) if d > day]
+    try:
+        s = _yf().Ticker(sym).splits
+        if s is None or s.empty:
+            return []
+        return [(i.strftime("%Y-%m-%d"), float(v)) for i, v in s.items() if i.strftime("%Y-%m-%d") > day]
+    except Exception:
+        return []
+
+
+def dividends_since(sym: str, day: str):
+    """Dividends per share of today (adjusted for splits) paid after that day: list of (date, amount)."""
+    if FAKE:
+        per_year = {"NVDA": 0.04, "AAPL": 0.9, "MC.PA": 11.0, "TTE.PA": 3.0}.get(sym, (_fake_seed(sym) % 7) * 0.4)
+        y0 = int(day[:4]) + 1
+        return [(f"{y}-05-15", round(per_year * (0.6 + 0.4 * (y - y0) / max(2026 - y0, 1)), 3))
+                for y in range(y0, datetime.now(timezone.utc).year + 1)] if per_year else []
+    try:
+        s = _yf().Ticker(sym).dividends
+        if s is None or s.empty:
+            return []
+        return [(i.strftime("%Y-%m-%d"), float(v)) for i, v in s.items() if i.strftime("%Y-%m-%d") > day]
+    except Exception:
+        return []
+
+
+def fx_on(currency: str, day: str):
+    """Euros for 1 unit of the currency on that day (EUR = 1). Yahoo FX starts around 2003."""
+    if currency in (None, "EUR"):
+        return 1.0
+    pair = FX_PAIRS.get(currency)
+    if not pair:
+        return None
+    if FAKE:
+        return {"USD": 0.78, "CHF": 0.80, "GBP": 1.15}.get(currency, 0.01)
+    p = price_on(pair, day)
+    return 1 / p["price"] if p and p["price"] else None
+
+
+def fx_monthly(currency: str, start: str):
+    if currency in (None, "EUR"):
+        return []
+    pair = FX_PAIRS.get(currency)
+    if not pair:
+        return []
+    if FAKE:
+        return [(d, 1 / 0.82) for d, _ in _fake_monthly("EURUSD=X", start)]
+    return monthly(pair, start)
