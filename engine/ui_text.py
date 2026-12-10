@@ -528,7 +528,7 @@ UI.update({
 # ---------------------------------------------------------------------------
 UI.update({
     "nav_home": {"en": "🏠 Home", "fr": "🏠 Accueil", "de": "🏠 Start"},
-    "nav_about": {"en": "ℹ️ How it works", "fr": "ℹ️ Comment ça marche", "de": "ℹ️ So funktioniert es"},
+    "nav_about": {"en": "How it works", "fr": "Comment ça marche", "de": "So funktioniert es"},
     "home_kicker": {"en": "Private banking · France & Luxembourg", "fr": "Banque privée · France & Luxembourg",
                     "de": "Private Banking · Frankreich & Luxemburg"},
     "home_title": {"en": "Prepare a first client meeting in one minute",
@@ -561,3 +561,30 @@ UI.update({
     "kpi_stock_sub": {"en": "Biggest single share", "fr": "Plus grosse action seule", "de": "Größte Einzelaktie"},
     "urgent": {"en": "urgent", "fr": "urgent", "de": "dringend"},
 })
+
+# ---------------------------------------------------------------------------
+# Round 6: a calmer, more "private bank" look. No emoji in the interface texts.
+# ---------------------------------------------------------------------------
+UI.update({
+    "client_no": {"en": "Client no.", "fr": "N° client", "de": "Kunden-Nr."},
+    "home_kicker": {"en": "Client onboarding · France and Luxembourg", "fr": "Entrée en relation · France et Luxembourg",
+                    "de": "Kundenaufnahme · Frankreich und Luxemburg"},
+    "pill1": {"en": "One minute instead of three hours", "fr": "Une minute au lieu de trois heures",
+              "de": "Eine Minute statt drei Stunden"},
+    "pill2": {"en": "A source for every number", "fr": "Une source pour chaque chiffre", "de": "Eine Quelle für jede Zahl"},
+    "pill3": {"en": "Fixed rules decide, the AI only reads and writes", "fr": "Des règles fixes décident, l'IA ne fait que lire et écrire",
+              "de": "Feste Regeln entscheiden, die KI liest und schreibt nur"},
+})
+
+
+def _no_emoji(text: str) -> str:
+    """Remove a leading emoji or symbol ("🏠 Home" -> "Home")."""
+    i = 0
+    while i < len(text) and not (text[i].isalnum() or text[i] in "«(\"'{€"):
+        i += 1
+    return text[i:]
+
+
+for _entry in UI.values():
+    for _k, _v in _entry.items():
+        _entry[_k] = _no_emoji(_v)

@@ -32,15 +32,16 @@ from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, HOW, RULE
 from engine.validator import run_checks
 
 load_dotenv()  # reads ANTHROPIC_API_KEY (and APP_PASSWORD) from the .env file on your computer
-st.set_page_config(page_title="Client Intake Engine", page_icon="🏦", layout="wide")
+st.set_page_config(page_title="Client Intake Engine", page_icon=":material/account_balance:", layout="wide")
 
 ROOT = Path(__file__).parent
 CLIENT_DIR = ROOT / "sample_data" / "clients"
 GITHUB = "https://github.com/julienkayaoglou-oss/client-intake-engine"
 SAMPLE_ORDER = ["mercier", "durand", "martin"]
+FIRST_NO = 100241  # client numbers start here (fictional)
 
 # Chart colours: one fixed colour per category (validated palette, colour-blind safe in this order).
-PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+PALETTE = ["#0f7f5c", "#c9822b", "#2f6db3", "#b8462f", "#1d93a6", "#7656a8", "#7a9a2e", "#c45f86"]
 ACCOUNT_ORDER = ["compte_courant", "livret", "compte_titres", "pea", "assurance_vie", "per", "other"]
 CLASS_ORDER = ["cash", "fonds_euros", "bond", "fund", "equity", "other"]
 
@@ -53,79 +54,83 @@ PASSWORD = os.getenv("APP_PASSWORD", "")
 
 st.markdown("""
 <style>
-.block-container {padding-top: 3.2rem; max-width: 1250px;}
-h1, h2, h3, h4 {letter-spacing: -0.01em;}
-/* brand in the sidebar */
-.brand {display:flex; align-items:center; gap:.6rem; margin:-.6rem 0 .4rem 0;}
-.brand .logo {width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#123a73,#2a6fd6);
-              color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.05rem;}
-.brand .name {font-weight:700; color:#123a73; line-height:1.1;}
-.brand .name small {display:block; font-weight:400; color:#7a8397; font-size:.75rem;}
-/* big banners */
-.hero {background:linear-gradient(120deg,#0f2f5e 0%,#174a8f 60%,#2a6fd6 100%); color:#fff; border-radius:18px;
-       padding:2.1rem 2.2rem 1.8rem 2.2rem; margin-bottom:1.4rem; position:relative; overflow:hidden;}
-.hero:after {content:""; position:absolute; right:-80px; top:-80px; width:280px; height:280px; border-radius:50%;
-             background:rgba(255,255,255,.06);}
-.hero .kicker {text-transform:uppercase; letter-spacing:.12em; font-size:.75rem; color:#d9b779; font-weight:600;}
-.hero h1 {color:#fff; font-size:2.2rem; margin:.3rem 0 .5rem 0; padding:0; line-height:1.15;}
-.hero p {color:#dbe5f5; font-size:1.05rem; max-width:760px; margin:0;}
-.pills {margin-top:1.1rem; display:flex; flex-wrap:wrap; gap:.5rem;}
-.pill {background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); color:#fff; border-radius:999px;
-       padding:.3rem .8rem; font-size:.85rem;}
-/* client banner */
-.cbanner {background:linear-gradient(120deg,#0f2f5e 0%,#174a8f 70%,#2a6fd6 100%); color:#fff; border-radius:16px;
-          padding:1.3rem 1.6rem; display:flex; gap:1.2rem; align-items:center; margin-bottom:.4rem;}
-.avatar {width:64px; height:64px; border-radius:50%; background:#d9b779; color:#0f2f5e; font-weight:700;
-         font-size:1.4rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
-.cbanner h2 {color:#fff; margin:0; padding:0; font-size:1.55rem;}
-.cbanner .sub {color:#dbe5f5; font-size:.95rem; margin-top:.15rem;}
-.tag {display:inline-block; background:rgba(255,255,255,.13); border-radius:999px; padding:.15rem .65rem;
-      margin:.45rem .35rem 0 0; font-size:.82rem; color:#fff;}
-/* number cards */
-.kpis {display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:.8rem; margin:.4rem 0 1.2rem 0;}
-.kpi {background:#fff; border:1px solid #e3e7ef; border-radius:14px; padding:.9rem 1rem;
-      box-shadow:0 1px 2px rgba(16,24,40,.04);}
-.kpi .l {color:#5b6477; font-size:.85rem;}
-.kpi .v {color:#123a73; font-size:1.65rem; font-weight:700; margin:.15rem 0; white-space:nowrap;}
-.kpi .s {color:#8a93a6; font-size:.78rem;}
-.kpi.warn {border-color:#f3c98b; background:#fffaf2;}
-.kpi.warn .v {color:#b45d00;}
+:root {--ink:#1c2321; --muted:#6b6f68; --line:#ddd6c8; --paper:#faf8f4; --card:#ffffff; --green:#1f4d3f;
+       --brass:#a8823c; --red:#9b2c2c; --amber:#a5621c; --okgreen:#2e6b3a;}
+.block-container {padding-top: 3rem; max-width: 1220px;}
+h1, h2, h3, h4 {font-weight: 600; letter-spacing: -0.005em; color: var(--ink);}
+.mono {font-family: "IBM Plex Mono", monospace;}
+.cc {font-family:"IBM Plex Mono",monospace; font-size:.72rem; border:1px solid currentColor; border-radius:2px;
+     padding:0 .25rem; margin-left:.2rem; opacity:.85;}
+.red {color: var(--red);}
+/* sidebar brand */
+.brand {border-bottom:1px solid var(--line); padding-bottom:.7rem; margin:-.8rem 0 .8rem 0;}
+.brand .name {font-family:"IBM Plex Serif",serif; font-size:1.35rem; font-weight:600; color:var(--green);}
+.brand .name span {color:var(--brass);}
+.brand small {display:block; color:var(--muted); font-size:.78rem; letter-spacing:.02em;}
+/* home header */
+.hero {border-top:3px solid var(--green); border-bottom:1px solid var(--line); padding:1.6rem 0 1.5rem 0; margin-bottom:1.6rem;}
+.hero .kicker {font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; color:var(--brass); font-weight:600;}
+.hero h1 {font-family:"IBM Plex Serif",serif; font-size:2.5rem; line-height:1.15; margin:.5rem 0 .7rem 0; padding:0;
+          max-width:820px; color:var(--ink);}
+.hero p {color:#3d423f; font-size:1.08rem; max-width:720px; margin:0;}
+.facts {display:flex; gap:2.2rem; margin-top:1.2rem; flex-wrap:wrap;}
+.facts div {border-left:2px solid var(--brass); padding-left:.7rem; color:#3d423f; font-size:.92rem; max-width:230px;}
+/* client header */
+.chead {display:flex; justify-content:space-between; align-items:flex-end; border-top:3px solid var(--green);
+        border-bottom:1px solid var(--line); padding:1rem 0 .9rem 0; margin-bottom:.3rem;}
+.chead h2 {font-family:"IBM Plex Serif",serif; font-size:1.9rem; margin:0; padding:0;}
+.chead .sub {color:var(--muted); margin-top:.15rem;}
+.chead .no {text-align:right; color:var(--muted); font-size:.8rem;}
+.chead .no b {display:block; font-family:"IBM Plex Mono",monospace; font-size:1.05rem; color:var(--ink); font-weight:500;}
+.tags {margin-top:.55rem; color:#3d423f; font-size:.9rem;}
+.tags span {margin-right:1.1rem; white-space:nowrap;}
+/* number cards: a ledger strip */
+.kpis {display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); border:1px solid var(--line);
+       background:var(--card); margin:.6rem 0 1.4rem 0;}
+.kpi {padding:.85rem 1rem; border-right:1px solid var(--line);}
+.kpi:last-child {border-right:none;}
+.kpi .l {color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.04em;}
+.kpi .v {font-family:"IBM Plex Serif",serif; color:var(--ink); font-size:1.6rem; font-weight:600; margin:.25rem 0 .1rem 0;
+         white-space:nowrap;}
+.kpi .s {color:var(--muted); font-size:.8rem;}
+.kpi.warn .v {color:var(--amber);}
+.kpi.warn .l:after {content:" ●"; color:var(--amber);}
 /* client cards on the home page */
-[class*="st-key-card_"] {background:#fff; border:1px solid #e3e7ef; border-radius:16px; padding:1.1rem 1.1rem .8rem 1.1rem;
-                          box-shadow:0 1px 3px rgba(16,24,40,.05); transition:box-shadow .2s, transform .2s; height:100%;}
-[class*="st-key-card_"]:hover {box-shadow:0 8px 24px rgba(16,24,40,.10); transform:translateY(-2px);}
-.ctitle {display:flex; gap:.7rem; align-items:center;}
-.ctitle .avatar {width:44px; height:44px; font-size:1rem;}
-.ctitle b {font-size:1.02rem; color:#1a1f2b;}
-.ctitle small {display:block; color:#6b7385; font-size:.82rem; line-height:1.25;}
-.cnum {font-size:1.45rem; font-weight:700; color:#123a73; margin:.7rem 0 0 0;}
-.cmeta {color:#6b7385; font-size:.85rem; margin-bottom:.5rem;}
+[class*="st-key-card_"] {background:var(--card); border:1px solid var(--line); border-top:3px solid var(--green);
+                          padding:1rem 1.1rem .9rem 1.1rem; height:100%;}
+[class*="st-key-card___new__"] {border-top-color:var(--brass); background:transparent; border-style:dashed;}
+.cno {font-family:"IBM Plex Mono",monospace; font-size:.78rem; color:var(--muted);}
+.cname {font-family:"IBM Plex Serif",serif; font-size:1.2rem; font-weight:600; color:var(--ink); margin:.15rem 0 .1rem 0;}
+.cdesc {color:var(--muted); font-size:.86rem; min-height:2.6em;}
+.cnum {font-family:"IBM Plex Serif",serif; font-size:1.45rem; font-weight:600; color:var(--green); margin:.6rem 0 0 0;}
+.cmeta {color:var(--muted); font-size:.84rem; margin-bottom:.6rem;}
 /* flag cards */
-[class*="st-key-flag_"] {background:#fff; border:1px solid #e3e7ef; border-left:6px solid #c9ced8; border-radius:12px;
-                          padding:1rem 1.2rem; box-shadow:0 1px 2px rgba(16,24,40,.04);}
-[class*="st-key-flag_high"] {border-left-color:#d64545;}
-[class*="st-key-flag_medium"] {border-left-color:#f08c00;}
-[class*="st-key-flag_low"] {border-left-color:#2f9e44;}
-.prio {display:inline-block; border-radius:6px; padding:.05rem .5rem; font-size:.72rem; font-weight:700; letter-spacing:.04em;}
-.prio.high {background:#fde8e8; color:#b42318;} .prio.medium {background:#fff1db; color:#a15c00;}
-.prio.low {background:#e5f6ea; color:#1e7a34;}
-.ftitle {font-size:1.08rem; font-weight:700; color:#1a1f2b; margin:.35rem 0 .3rem 0;}
+[class*="st-key-flag_"] {background:var(--card); border:1px solid var(--line); border-left:4px solid #b9b2a3;
+                          padding:.9rem 1.1rem;}
+[class*="st-key-flag_high"] {border-left-color:var(--red);}
+[class*="st-key-flag_medium"] {border-left-color:var(--amber);}
+[class*="st-key-flag_low"] {border-left-color:var(--okgreen);}
+.prio {font-size:.72rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase;}
+.prio.high {color:var(--red);} .prio.medium {color:var(--amber);} .prio.low {color:var(--okgreen);}
+.ftitle {font-family:"IBM Plex Serif",serif; font-size:1.12rem; font-weight:600; color:var(--ink); margin:.25rem 0 .3rem 0;}
 /* steps */
-.step {background:#f4f6fa; border-radius:14px; padding:1rem; height:100%;}
-.step .n {width:30px; height:30px; border-radius:50%; background:#123a73; color:#fff; display:inline-flex;
-          align-items:center; justify-content:center; font-weight:700; margin-bottom:.5rem;}
-.badge {display:inline-block; padding:1px 8px; border-radius:8px; font-size:.72rem; font-weight:600; margin-left:.3rem;}
-.badge-ai {background:#e7defc; color:#4a2fb0;}
-.badge-py {background:#dcebfc; color:#0e3d7e;}
+.step {border-top:1px solid var(--ink); padding-top:.7rem; height:100%;}
+.step .n {font-family:"IBM Plex Serif",serif; font-size:1.6rem; color:var(--brass); line-height:1;}
+.step b {display:block; margin:.35rem 0 .25rem 0;}
+.badge {display:inline-block; padding:0 .35rem; font-size:.68rem; font-weight:600; letter-spacing:.06em;
+        text-transform:uppercase; border:1px solid currentColor; border-radius:2px; margin-left:.35rem;}
+.badge-ai {color:var(--brass);} .badge-py {color:var(--green);}
 /* donut legend */
 .legend {width:100%; border-collapse:collapse; font-size:.9rem;}
-.legend td {padding:4px 4px; border-bottom:1px solid #eef0f4;}
-.legend td.num {text-align:right; white-space:nowrap; color:#333;}
-.legend .sw {display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px;}
-/* tabs: bigger, clearer */
-.stTabs [data-baseweb="tab-list"] {gap:.3rem; border-bottom:1px solid #e3e7ef;}
-.stTabs [data-baseweb="tab"] {padding:.55rem .9rem; font-size:.98rem;}
-.section {font-size:1.15rem; font-weight:700; color:#1a1f2b; margin:1.2rem 0 .5rem 0;}
+.legend td {padding:5px 4px; border-bottom:1px solid #ebe6db;}
+.legend td.num {text-align:right; white-space:nowrap; color:#333; font-variant-numeric:tabular-nums;}
+.legend .sw {display:inline-block; width:10px; height:10px; margin-right:7px; vertical-align:-1px;}
+/* tabs */
+.stTabs [data-baseweb="tab-list"] {gap:1.4rem; border-bottom:1px solid var(--line);}
+.stTabs [data-baseweb="tab"] {padding:.6rem 0; font-size:.98rem;}
+.ctitle2 {font-family:"IBM Plex Serif",serif; font-size:1.05rem; font-weight:600; color:var(--ink);}
+.section {font-family:"IBM Plex Serif",serif; font-size:1.25rem; font-weight:600; color:var(--ink);
+          margin:1.3rem 0 .6rem 0; padding-bottom:.3rem; border-bottom:1px solid var(--line);}
 </style>
 """, unsafe_allow_html=True)
 
@@ -134,10 +139,10 @@ h1, h2, h3, h4 {letter-spacing: -0.01em;}
 # Helpers
 # ---------------------------------------------------------------------------
 def flag(code):
-    """Country code -> flag emoji (FR -> 🇫🇷)."""
+    """Country code as a small badge (FR, LU, US...) for the HTML parts of the page."""
     if not code or len(code) != 2:
         return ""
-    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in code.upper())
+    return f'<span class="cc">{code.upper()}</span>'
 
 
 def plain(text):
@@ -180,9 +185,9 @@ def donut(data: dict, order: list, labels: dict, total: float, title: str, lang:
     labels_ = base.mark_text(radius=136, fontSize=12, color="#333").encode(
         text=alt.condition("datum.share >= 0.05", "pct:N", alt.value("")), color=alt.value("#333333"))
     center = alt.Chart(pd.DataFrame([{"a": money(total, lang), "b": center or UI["total"][lang]}]))
-    c1 = center.mark_text(fontSize=19, fontWeight="bold", color="#0e3d7e", dy=-6).encode(text="a:N")
+    c1 = center.mark_text(fontSize=19, fontWeight="bold", color="#1c2321", dy=-6, font="IBM Plex Serif").encode(text="a:N")
     c2 = center.mark_text(fontSize=12, color="#666", dy=14).encode(text="b:N")
-    st.markdown(f"**{title}**")
+    st.markdown(f'<div class="ctitle2">{title}</div>', unsafe_allow_html=True)
     chart = (ring + labels_ + c1 + c2).properties(height=300)
     st.altair_chart(chart.configure_view(stroke=None), width="stretch")
     legend = "".join(
@@ -215,18 +220,26 @@ def load_samples():
     for cid in SAMPLE_ORDER:
         d = json.loads((CLIENT_DIR / cid / "client.json").read_text())
         d.pop("label", None)
-        out[cid] = {"data": d, "added": False}
+        out[cid] = {"data": d, "added": False, "no": FIRST_NO + len(out)}
     return out
 
 
-def add_client(data: dict, label: str):
-    """Store a new client in this browser session and select it."""
+def add_client(data: dict, label: str, no: int = None):
+    """Store a new client in this browser session, give it a client number, and select it."""
     ClientFile.model_validate(data)  # refuses incomplete or wrong data
     n = len([k for k in st.session_state.clients if k.startswith("added_")]) + 1
     cid = f"added_{n}"
-    st.session_state.clients[cid] = {"data": data, "added": True, "label": label}
+    used = {c["no"] for c in st.session_state.clients.values()}
+    if not no or no in used:  # a new number: the next free one
+        no = max(used) + 1
+    st.session_state.clients[cid] = {"data": data, "added": True, "label": label, "no": int(no)}
     st.session_state.next_pick = cid  # selected on the next run (a widget value can't change mid-run)
     st.session_state.mode = "view"
+
+
+def no_of(cid):
+    """Client number, shown as 100241."""
+    return str(st.session_state.clients[cid]["no"])
 
 
 def label_of(cid, lang):
@@ -237,13 +250,14 @@ def label_of(cid, lang):
 
 
 def country_fmt(lang):
-    return lambda c: "🌍 Other" if c == "Other" else f"{flag(c)} {country(c, lang)}"
+    return lambda c: "Other" if c == "Other" else country(c, lang)
 
 
 def people_inputs(prefix, lang):
     """Simple boxes for 1 or 2 people: name, age, nationalities, residence, work country."""
     n = st.radio(UI["household"][lang], [1, 2], horizontal=True, key=f"{prefix}_n",
-                 format_func=lambda k: "👤" if k == 1 else "👤👤")
+                 format_func=lambda k: {"en": ["One person", "Two people"], "fr": ["Une personne", "Deux personnes"],
+                                       "de": ["Eine Person", "Zwei Personen"]}[lang][k - 1])
     fmt = country_fmt(lang)
     people = []
     for i in range(n):
@@ -365,17 +379,17 @@ if "clients" not in st.session_state:
 # SIDEBAR: language, AI lock, search, client list
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown('<div class="brand"><div class="logo">CI</div><div class="name">Client Intake'
-                '<small>France · Luxembourg</small></div></div>', unsafe_allow_html=True)
-    lang = st.segmented_control("🌐", list(LANGS), format_func=LANGS.get, default="en", key="lang",
+    st.markdown('<div class="brand"><div class="name">Client Intake<span>.</span></div>'
+                '<small>France · Luxembourg</small></div>', unsafe_allow_html=True)
+    lang = st.segmented_control("Language", list(LANGS), format_func=str.upper, default="en", key="lang",
                                 label_visibility="collapsed") or "en"
     mode = st.session_state.mode
     st.button(UI["nav_home"][lang], on_click=set_mode, args=("home",), width="stretch",
               type="primary" if mode == "home" else "tertiary")
 
     st.markdown(f"**{UI['clients'][lang]}**")
-    query = st.text_input(UI["search"][lang], placeholder="🔎 " + UI["search"][lang], label_visibility="collapsed")
-    ids = [c for c in st.session_state.clients if plain(query) in plain(label_of(c, lang))]
+    query = st.text_input(UI["search"][lang], placeholder=UI["search"][lang] + " (nom, n°)", label_visibility="collapsed")
+    ids = [c for c in st.session_state.clients if plain(query) in plain(label_of(c, lang) + " " + no_of(c))]
     if not ids:
         st.caption(UI["no_match"][lang])
     if "next_pick" in st.session_state:
@@ -383,7 +397,7 @@ with st.sidebar:
     if st.session_state.get("pick") not in ids:
         st.session_state.pick = None
     cid = st.radio(UI["clients"][lang], ids, key="pick", index=None, label_visibility="collapsed",
-                   format_func=lambda c: label_of(c, lang).split(":")[0],
+                   format_func=lambda c: f"{label_of(c, lang).split(':')[0]}  ·  {no_of(c)}",
                    on_change=lambda: st.session_state.update(mode="view")) if ids else None
     st.button(UI["add_client"][lang], on_click=set_mode, args=("add",), width="stretch",
               type="primary" if mode == "add" else "secondary")
@@ -398,7 +412,7 @@ with st.sidebar:
         typed = st.text_input(UI["unlock"][lang], type="password")
         ai_unlocked = bool(typed) and hmac.compare_digest(typed, PASSWORD)
     if ai_unlocked:
-        st.success(UI["ai_on"][lang], icon="✨")
+        st.success(UI["ai_on"][lang], icon=":material/check:")
     else:
         st.caption(UI["demo_note"][lang])
     st.caption(f"[{UI['code'][lang]}]({GITHUB})")
@@ -455,7 +469,7 @@ if st.session_state.mode == "about":
                                     else UI["above"][lang], UI["rate"][lang]: pct(r, lang)}
                                    for i, (s, r) in enumerate(brackets)]), hide_index=True)
         st.markdown(f"**{UI['country_table'][lang]}**")
-        st.dataframe(pd.DataFrame([{UI["country_col"][lang]: f"{flag(c)} {country(c, lang)}",
+        st.dataframe(pd.DataFrame([{UI["country_col"][lang]: f"{c} · {country(c, lang)}",
                                     UI["status"][lang]: UI["ready"][lang] if v["status"] == "ready"
                                     else UI["to_research"][lang],
                                     UI["points"][lang]: len(v.get("points", []))} for c, v in COUNTRIES.items()]),
@@ -469,8 +483,8 @@ if st.session_state.mode == "about":
 if st.session_state.mode == "home":
     st.markdown(f'''<div class="hero"><div class="kicker">{UI["home_kicker"][lang]}</div>
 <h1>{UI["home_title"][lang]}</h1><p>{UI["home_sub"][lang]}</p>
-<div class="pills"><span class="pill">{UI["pill1"][lang]}</span><span class="pill">{UI["pill2"][lang]}</span>
-<span class="pill">{UI["pill3"][lang]}</span></div></div>''', unsafe_allow_html=True)
+<div class="facts"><div>{UI["pill1"][lang]}</div><div>{UI["pill2"][lang]}</div><div>{UI["pill3"][lang]}</div></div>
+</div>''', unsafe_allow_html=True)
     st.markdown(f'<div class="section">{UI["home_pick"][lang]}</div>', unsafe_allow_html=True)
     keys = list(st.session_state.clients)
     per_row = 4
@@ -480,9 +494,9 @@ if st.session_state.mode == "home":
             with col:
                 with st.container(key=f"card_{k}"):
                     if k == "__new__":
-                        st.markdown(f'<div class="ctitle"><div class="avatar" style="background:#e8edf6;color:#123a73">'
-                                    f'+</div><div><b>{UI["add_client"][lang][2:]}</b></div></div>'
-                                    f'<div class="cmeta" style="margin-top:.8rem">{UI["new_card"][lang]}</div>',
+                        st.markdown(f'<div class="cno">{UI["client_no"][lang]} {max(c["no"] for c in st.session_state.clients.values()) + 1}</div>'
+                                    f'<div class="cname">{UI["add_client"][lang]}</div>'
+                                    f'<div class="cdesc">{UI["new_card"][lang]}</div>',
                                     unsafe_allow_html=True)
                         st.button(UI["add_client"][lang], key="home_add", on_click=set_mode, args=("add",),
                                   width="stretch")
@@ -492,14 +506,14 @@ if st.session_state.mode == "home":
                     full = label_of(k, lang)
                     title, _, desc = full.partition(":")
                     urgent = sum(f.priority == "high" for f in fl)
-                    urgent_txt = f" · 🔴 {urgent} " + UI["urgent"][lang] if urgent else ""
-                    st.markdown(f'<div class="ctitle"><div class="avatar">{initials(title)}</div><div><b>{title}</b>'
-                                f'<small>{desc.strip()}</small></div></div>'
+                    urgent_txt = f' · <span class="red">{urgent} {UI["urgent"][lang]}</span>' if urgent else ""
+                    st.markdown(f'<div class="cno">{UI["client_no"][lang]} {no_of(k)}</div>'
+                                f'<div class="cname">{title}</div><div class="cdesc">{desc.strip()}</div>'
                                 f'<div class="cnum">{money(c.statement.grand_total, lang)}</div>'
                                 f'<div class="cmeta">{UI["n_flags_txt"][lang].format(n=len(fl))}'
                                 f'{urgent_txt}</div>',
                                 unsafe_allow_html=True)
-                    st.button(f'{UI["open"][lang]} →', key=f"open_{k}", on_click=set_mode, args=("view", k),
+                    st.button(UI["open"][lang], key=f"open_{k}", on_click=set_mode, args=("view", k),
                               type="primary", width="stretch")
     st.markdown(f'<div class="section">{UI["home_steps"][lang]}</div>', unsafe_allow_html=True)
     render_steps()
@@ -516,7 +530,7 @@ if st.session_state.mode == "add":
     # ---- Way 1: upload the PDFs, the AI reads them -------------------------
     with m_upload:
         if not ai_unlocked:
-            st.warning(UI["ai_locked"][lang], icon="🔒")
+            st.warning(UI["ai_locked"][lang], icon=":material/lock:")
         u1, u2 = st.columns(2)
         avis_pdf = u1.file_uploader(UI["upload_avis"][lang], type="pdf", disabled=not ai_unlocked)
         stmt_pdf = u2.file_uploader(UI["upload_stmt"][lang], type="pdf", disabled=not ai_unlocked)
@@ -566,8 +580,9 @@ if st.session_state.mode == "add":
             try:
                 data = json.loads(up.getvalue())
                 lbl = data.pop("label", None)
+                no = data.pop("client_no", None)
                 names = " & ".join(p["name"] for p in data["profile"]["people"])
-                add_client(data, lbl or names)
+                add_client(data, lbl or names, no)
                 st.rerun()
             except Exception as e:
                 st.error(UI["error"][lang].format(e=e))
@@ -590,7 +605,7 @@ if st.session_state.mode == "compare":
         invested = sum(p.market_value for a in c.statement.accounts for p in a.positions
                        if p.asset_class in ("equity", "fund"))
         rate = marginal_rate(c.avis.revenu_imposable, c.avis.nombre_parts) if c.avis.revenu_imposable else 0
-        rows.append({UI["client"][lang]: label_of(k, lang).split(":")[0],
+        rows.append({UI["client_no"][lang]: no_of(k), UI["client"][lang]: label_of(k, lang).split(":")[0],
                      UI["k_assets"][lang]: c.statement.grand_total,
                      UI["k_income"][lang]: c.avis.revenu_imposable,
                      UI["k_tmi"][lang]: rate * 100,
@@ -646,7 +661,7 @@ _, pop_col = st.columns([5, 1])
 with pop_col.popover(UI["edit_profile"][lang], width="stretch"):
     st.caption(UI["form_help"][lang])
     people = []
-    fmt = lambda c: f"{flag(c)} {country(c, lang)}" if c != "Other" else "🌍 Other"  # noqa: E731
+    fmt = country_fmt(lang)
     for i, d in enumerate(base["profile"]["people"]):
         with st.container(border=True):
             name = st.text_input(UI["name"][lang], d["name"], key=f"{cid}n{i}")
@@ -683,12 +698,12 @@ tags = []
 for p in people:
     tags.append(f'{p.name.split()[0]}, {p.age} {UI["years"][lang]} {" ".join(flag(c) for c in p.nationalities)}')
     if p.country_of_work and p.country_of_work != p.country_of_residence:
-        tags.append(f'💼 {country(p.country_of_work, lang)} {flag(p.country_of_work)}')
+        tags.append(f'{UI["works_in"][lang]} {country(p.country_of_work, lang)}')
 family = UI["couple"][lang] if avis.situation_famille == "marie_pacse" else SITUATIONS[avis.situation_famille][lang]
 tags.append(f'{family} · {children} {UI["children"][lang].lower()} · {avis.nombre_parts:g} {UI["tax_parts"][lang]}')
-banner_slot.markdown(f'''<div class="cbanner"><div class="avatar">{initials(title)}</div><div>
-<h2>{title}</h2><div class="sub">{desc.strip()}</div>
-<div>{"".join(f'<span class="tag">{x}</span>' for x in tags)}</div></div></div>''', unsafe_allow_html=True)
+banner_slot.markdown(f'''<div class="chead"><div><h2>{title}</h2><div class="sub">{desc.strip()}</div>
+<div class="tags">{"".join(f'<span>{x}</span>' for x in tags)}</div></div>
+<div class="no">{UI["client_no"][lang]}<b>{no_of(cid)}</b></div></div>''', unsafe_allow_html=True)
 
 tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_portfolio"][lang],
                 UI["t_sim"][lang], UI["t_brief"][lang], UI["t_file"][lang]])
@@ -733,7 +748,8 @@ with T_OVERVIEW:
         donut(by_class, CLASS_ORDER, CLASS_LABELS, statement.grand_total, UI["chart_classes"][lang], lang)
 
     st.write("")
-    save = {"label": record.get("label") or SAMPLE_LABELS.get(cid, {}).get("en"), **client.model_dump()}
+    save = {"client_no": record["no"], "label": record.get("label") or SAMPLE_LABELS.get(cid, {}).get("en"),
+            **client.model_dump()}
     st.download_button(UI["save_file"][lang], json.dumps(save, ensure_ascii=False, indent=2),
                        f"client_{cid}.json", "application/json")
 
@@ -756,7 +772,7 @@ with T_FLAGS:
                     refs.append(f"[{n.source}]({n.url})" if n.url else f"{n.source} *({n.kind})*")
                 else:
                     refs.append(f"[{src.split('/')[2]}]({src})")
-            st.caption("📚 " + " · ".join(dict.fromkeys(refs)))
+            st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(dict.fromkeys(refs)))
     st.caption(UI["not_shown"][lang])
 
 # ---- 3. BRIEF ---------------------------------------------------------------
@@ -789,7 +805,7 @@ with T_BRIEF:
 with T_CHECKS:
     st.caption(UI["checks_caption"][lang])
     for c in checks:
-        (st.success if c.passed else st.error)(f"**{c.name}**  \n{c.detail}", icon="✅" if c.passed else "⚠️")
+        (st.success if c.passed else st.error)(f"**{c.name}**  \n{c.detail}", icon=":material/check_circle:" if c.passed else ":material/error:")
 
 # ---- 5. DOCUMENTS & DATA ----------------------------------------------------
 with T_DATA:
@@ -885,7 +901,7 @@ with T_SIM:
             m[2].metric(UI["sim_saving"][lang], money(r["saving"], lang))
             m[3].metric(UI["sim_real_cost"][lang], money(r["real_cost"], lang))
             if avis.revenus_source_etrangere:
-                st.warning(UI["sim_foreign"][lang], icon="⚠️")
+                st.warning(UI["sim_foreign"][lang], icon=":material/info:")
 
     # 2. Flat tax or tax scale
     with st.container(border=True):
@@ -945,11 +961,11 @@ with T_SIM:
         st.markdown(f"**{UI['flags_after'][lang]}**")
         lines = []
         for rid, f in old_flags.items():
-            lines.append(f"- {'🟢' if rid not in new_flags else '⚪'} {f.title}: "
+            lines.append(f"- {f.title}: "
                          f"**{UI['flag_gone'][lang] if rid not in new_flags else UI['flag_stays'][lang]}**")
         for rid, f in new_flags.items():
             if rid not in old_flags:
-                lines.append(f"- 🟠 {f.title}: **{UI['flag_new'][lang]}**")
+                lines.append(f"- {f.title}: **{UI['flag_new'][lang]}**")
         st.markdown("\n".join(lines) or "-")
 
 # ---- UPDATE THE DOCUMENTS OF THIS CLIENT ------------------------------------
@@ -967,7 +983,7 @@ with T_UPDATE:
     with st.expander(UI["upd_avis"][lang]):
         pdf = st.file_uploader(UI["upd_pdf"][lang], type="pdf", disabled=not ai_unlocked, key=f"{cid}_upd_avis_pdf")
         if not ai_unlocked:
-            st.caption("🔒 " + UI["ai_locked"][lang])
+            st.caption(UI["ai_locked"][lang])
         elif pdf and st.button(UI["read_ai"][lang], key=f"{cid}_upd_avis_ai"):
             from engine.extractor import extract_avis
             from engine.pdf_reader import read_pdf_text
@@ -985,7 +1001,7 @@ with T_UPDATE:
     with st.expander(UI["upd_stmt"][lang]):
         pdf = st.file_uploader(UI["upd_pdf"][lang], type="pdf", disabled=not ai_unlocked, key=f"{cid}_upd_stmt_pdf")
         if not ai_unlocked:
-            st.caption("🔒 " + UI["ai_locked"][lang])
+            st.caption(UI["ai_locked"][lang])
         elif pdf and st.button(UI["read_ai"][lang], key=f"{cid}_upd_stmt_ai"):
             from engine.extractor import extract_statement
             from engine.pdf_reader import read_pdf_text
