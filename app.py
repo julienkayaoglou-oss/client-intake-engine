@@ -88,7 +88,9 @@ h1, h2, h3, h4 {font-family:var(--font); font-weight:600; letter-spacing:-0.015e
 .kpi .v {color:var(--ink); font-size:1.45rem; font-weight:600; margin:.25rem 0 .1rem 0; white-space:nowrap;
          letter-spacing:-.01em; font-variant-numeric:tabular-nums;}
 .kpi .s {color:var(--muted); font-size:.78rem;}
-.kpi.warn .v {color:var(--red);}
+.kpi.warn .v {color:var(--ink);}
+.att {display:inline-flex; align-items:center; margin-top:.45rem; background:#fff; border-radius:999px; padding:.1rem .55rem; font-size:.74rem; font-weight:600; color:#2f3c96;}
+.att .dot {background:#e8875f; margin-right:.35rem;}
 /* client cards on the home page */
 [class*="st-key-card_"] {background:#fff; border:1px solid var(--line); border-radius:14px;
                           padding:1.1rem 1.1rem 1rem 1.1rem; height:100%; transition:border-color .15s, box-shadow .15s;}
@@ -173,7 +175,7 @@ LOOKS = {
 """,
     # D: between A and B. Soft mint page, a light green band on top, pastel number cards.
     "d": """
-.stApp, [data-testid="stHeader"] {background:#f6f7fc;}
+.stApp, [data-testid="stHeader"] {background:#ffffff;}
 .hello, .chead {background:#2f3c96; border:none; border-radius:18px; color:#fff;}
 .hello {padding:1.5rem 1.8rem;}
 .chead {padding:1.3rem 1.6rem;}
@@ -278,8 +280,11 @@ def initials(text):
 
 def kpi_cards(items):
     """items: (label, value, small text, warn?) -> a row of number cards."""
+    watch = {"en": "To watch", "fr": "À surveiller", "de": "Im Blick behalten"}[lang]
     html = "".join(f'<div class="kpi{" warn" if w else ""}"><div class="ic"></div><div class="l">{lbl}</div><div class="v">{v}</div>'
-                   f'<div class="s">{sub}</div></div>' for lbl, v, sub, w in items)
+                   f'<div class="s">{sub}</div>'
+                   + (f'<div class="att"><span class="dot"></span>{watch}</div>' if w else "") + '</div>'
+                   for lbl, v, sub, w in items)
     st.markdown(f'<div class="kpis">{html}</div>', unsafe_allow_html=True)
 
 
