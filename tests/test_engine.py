@@ -150,3 +150,29 @@ def test_news_sources_trusted_and_matching():
     assert {"aapl_eu", "tte_enerparc", "lu_class_u"} <= ids and "mc_dividend" not in ids
     ids = {n["id"] for n in relevant(ClientFile(**load("durand")))}
     assert {"mc_dividend", "fr_pensions"} <= ids and "lu_class_u" not in ids
+
+
+def test_family_simulations():
+    from engine import simulate as s
+    # 2 children = +1 part; capped saving: never more than 1,807 per extra half-part
+    full = s.income_tax(300_000, 2)
+    capped = s.income_tax_qf(300_000, 2, 2)
+    assert capped == round(full - 2 * 1_807) or capped >= full
+    assert capped >= s.income_tax(300_000, 3)
+    assert s.child_half_parts(3) == 2.0
+    # Same income for both: marriage changes nothing; different incomes: it saves tax
+    assert s.marriage_pacs(40_000, 40_000)["saving"] == 0
+    assert s.marriage_pacs(80_000, 10_000)["saving"] > 0
+
+
+def test_gifts():
+    from engine import simulate as s
+    g = s.charity_gifts(1_000, 0, 100_000, 10_000)
+    assert g["reduction"] == 660 and g["real_cost"] == 340
+    g = s.charity_gifts(0, 3_000, 100_000, 10_000)        # 2,000 at 75% + 1,000 at 66%
+    assert g["reduction"] == 1_500 + 660
+    g = s.charity_gifts(30_000, 0, 50_000, 50_000)        # only 20% of income counts this year
+    assert g["carry"] == 20_000
+    # 100,000 per parent per child is free; 150,000 from one parent: 50,000 taxed
+    assert s.gift_to_children(200_000, 1, 2)["tax"] == 0
+    assert s.gift_to_children(150_000, 1, 1)["tax"] == round(403.6 + 403.7 + 573.45 + 34_068 * 0.2)

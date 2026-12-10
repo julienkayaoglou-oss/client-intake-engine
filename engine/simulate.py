@@ -153,3 +153,87 @@ def buy_basket(c: ClientFile, basket: list, sell_share: float = 0.0) -> tuple[Cl
         spent += amount
     s.grand_total = sum(acc.total_value for acc in s.accounts)
     return new, {**info, "spent": spent, "missing": missing}
+
+
+# =============================================================================
+# LIFE AND FAMILY: marry or PACS, have a child, give money
+# =============================================================================
+def child_half_parts(children: int) -> float:
+    """1st and 2nd child: +0.5 part each. 3rd child and after: +1 part each."""
+    return 0.5 * min(children, 2) + 1.0 * max(children - 2, 0)
+
+
+def income_tax_qf(revenu_imposable: float, base_parts: float, children: int) -> int:
+    """Income tax with the cap on the family quotient.
+    base_parts = 1 (single) or 2 (couple). Each extra half-part saves at most N('qf_half_part_cap')."""
+    extra = child_half_parts(children)
+    with_children = income_tax(revenu_imposable, base_parts + extra)
+    without = income_tax(revenu_imposable, base_parts)
+    cap = N("qf_half_part_cap") * extra * 2
+    return round(max(with_children, without - cap))
+
+
+def marriage_pacs(income_a: float, income_b: float, children: int = 0) -> dict:
+    """Two people who live together: tax on two separate returns, or one joint return after
+    marriage or PACS (same rule for both). Children counted with the person who earns most."""
+    hi, lo = max(income_a, income_b), min(income_a, income_b)
+    separate = income_tax_qf(hi, 1, children) + income_tax_qf(lo, 1, 0)
+    together = income_tax_qf(income_a + income_b, 2, children)
+    return {"separate": separate, "together": together, "saving": separate - together}
+
+
+def new_child(revenu_imposable: float, couple: bool, children_now: int) -> dict:
+    """One more child: how much less income tax each year?"""
+    base = 2 if couple else 1
+    before = income_tax_qf(revenu_imposable, base, children_now)
+    after = income_tax_qf(revenu_imposable, base, children_now + 1)
+    return {"before": before, "after": after, "saving": before - after,
+            "parts_before": base + child_half_parts(children_now),
+            "parts_after": base + child_half_parts(children_now + 1)}
+
+
+def charity_gifts(amount_66: float, amount_75: float, revenu_imposable: float, tax: float) -> dict:
+    """Gifts to associations and foundations.
+    75% up to the ceiling for help to people in difficulty, the rest 66%.
+    All gifts count up to 20% of taxable income; the rest moves to the next 5 years.
+    A reduction can bring the tax down to 0, not below."""
+    at_75 = min(amount_75, N("gift_help_ceiling"))
+    at_66 = amount_66 + (amount_75 - at_75)
+    limit = max(revenu_imposable, 0) * N("gift_charity_income_cap")
+    counted_66 = min(at_66, max(limit - at_75, 0))
+    carry = at_66 - counted_66
+    reduction = at_75 * N("gift_help_rate") + counted_66 * N("gift_charity_rate")
+    used = min(reduction, max(tax, 0))
+    given = amount_66 + amount_75
+    return {"given": given, "reduction": round(reduction), "used": round(used),
+            "real_cost": round(given - used), "carry": round(carry), "limit": round(limit)}
+
+
+def _scale(amount: float, brackets: list) -> float:
+    tax = 0.0
+    for i, (start, rate) in enumerate(brackets):
+        end = brackets[i + 1][0] if i + 1 < len(brackets) else float("inf")
+        if amount > start:
+            tax += (min(amount, end) - start) * rate
+    return tax
+
+
+def gift_to_children(per_child: float, children: int, givers: int,
+                     cash_extra: bool = False, home_extra: bool = False) -> dict:
+    """Each giver (1 or 2 parents) gives `per_child` / givers to each child.
+    Tax per child and per giver = scale on (part - allowances)."""
+    part = per_child / max(givers, 1)
+    allowance = N("donation_child_allowance") + (N("donation_cash_extra") if cash_extra else 0)
+    if home_extra:
+        allowance += N("donation_home_extra")
+    taxed = max(part - allowance, 0)
+    tax_one = _scale(taxed, N("donation_child_brackets"))
+    total_tax = round(tax_one * givers * children)
+    total = per_child * children
+    return {"total": total, "tax": total_tax, "free": max(total - taxed * givers * children, 0),
+            "rate": total_tax / total if total else 0, "allowance": allowance}
+
+
+def gift_to_partner(amount: float) -> dict:
+    taxed = max(amount - N("donation_spouse_allowance"), 0)
+    return {"tax": round(_scale(taxed, N("donation_spouse_brackets"))), "taxed": taxed}

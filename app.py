@@ -914,34 +914,26 @@ news_items = relevant_news(client, lang)
 
 # ---- CLIENT PRESENTATION (PowerPoint and PDF) -------------------------------
 def make_deck():
+    from engine.presentation import short
     from datetime import date
-    by_account_, by_class_ = asset_split(statement)
+    _, by_class_ = asset_split(statement)
     prow_ = sorted(positions_table(statement), key=lambda r: -r["value"])
-    cash_share_ = cash / total
+    labels = {k: UI[f"deck_{k}"][lang] for k in ("cover_kicker", "client_no", "glance", "split", "top", "news", "sources")}
+    labels["topics"] = UI["deck_topics3"][lang]
     return {
         "title": title, "subtitle": desc.strip(), "client_no": str(no_of(cid)),
         "date": date.today().strftime("%d/%m/%Y") if lang != "en" else date.today().isoformat(),
-        "labels": {k: UI[f"deck_{k}"][lang] for k in ("cover_kicker", "client_no", "kpis", "split", "positions",
-                                                        "topics", "news", "sources")},
-        "kpis": [(UI["k_assets"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang]),
+        "labels": labels,
+        "hero": [(UI["k_assets"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang]),
                  (UI["k_income_year"][lang], money(income["total"], lang), UI["k_income_year_sub"][lang]),
-                 (f"{UI['k_income'][lang]} {avis.annee_revenus}", money(avis.revenu_imposable, lang), UI["kpi_income_sub"][lang]),
-                 (UI["k_tmi"][lang], pct(tmi, lang) if tmi is not None else "-", UI["kpi_tmi_sub"][lang]),
-                 (UI["k_per"][lang], money(per_room, lang), UI["kpi_per_sub"][lang]),
-                 (UI["k_cash"][lang], pct(cash_share_, lang), UI["kpi_cash_sub"][lang]),
-                 (UI["k_stock"][lang], pct(top_stock[1] / total, lang) if top_stock else "-",
-                  top_stock[0] if top_stock else UI["no_stock"][lang])],
-        "kpi_note": live_txt,
-        "donuts": [(UI["chart_accounts"][lang], [(ACCOUNT_LABELS[k][lang], by_account_[k]) for k in ACCOUNT_ORDER if by_account_.get(k)]),
-                   (UI["chart_classes"][lang], [(CLASS_LABELS[k][lang], by_class_[k]) for k in CLASS_ORDER if by_class_.get(k)])],
-        "positions": ([UI["col_position"][lang], UI["col_sector"][lang], UI["col_market"][lang], UI["col_qty"][lang],
-                       UI["col_value"][lang], UI["col_weight"][lang]],
-                      [[r["name"], SECTORS[r["sector"]][lang], MARKETS[r["market"]][lang],
-                        num_fr(r["quantity"], lang, 0) if r["quantity"] else "–", money(r["value"], lang), pct(r["weight"], lang)]
-                       for r in prow_]),
-        "positions_note": live_txt,
-        "topics": [((f.priority, UI[f.priority.upper()][lang]), f.title, f.reason, f.talking_point) for f in flags],
-        "news": [(date_txt(n["date"], lang), n["title"][lang], " ".join(n["why"])) for n in news_items],
+                 (UI["k_tmi"][lang], pct(tmi, lang) if tmi is not None else "-", UI["kpi_tmi_sub"][lang])],
+        "glance_note": UI["deck_glance_note"][lang].format(n=len(flags), h=sum(f.priority == "high" for f in flags)),
+        "donut": (UI["chart_classes"][lang], [(CLASS_LABELS[k][lang], money(by_class_[k], lang), by_class_[k])
+                                              for k in CLASS_ORDER if by_class_.get(k)]),
+        "top": [(r["name"], money(r["value"], lang), r["weight"]) for r in prow_[:6]],
+        "top_note": live_txt,
+        "topics": [((f.priority, UI[f.priority.upper()][lang]), f.title, short(f.reason, 115)) for f in flags[:3]],
+        "news": [(date_txt(n["date"], lang), n["title"][lang], short(" ".join(n["why"]), 130)) for n in news_items[:3]],
         "sources_lines": [UI["deck_src1"][lang], UI["deck_src2"][lang], UI["deck_src3"][lang], UI["news_rule"][lang],
                           UI["past_perf"][lang]],
     }
@@ -1308,6 +1300,46 @@ with T_SIM:
                                        "asset_class": "equity" if r["type"] == "EQUITY" else "fund",
                                        "sector": sector, "market": mkt.market_of(r["symbol"]), "exchange": r["exchange"]})
                         st.rerun()
+        # Not found by the search (for example a share listed only in Lagos): type it by hand
+        with st.expander(UI["man_t"][lang], expanded=bool(q and not results), icon=":material/edit:"):
+            st.caption(UI["man_help"][lang])
+            if q:
+                qq = q.replace(" ", "+")
+                st.markdown(f'{UI["man_follow"][lang]} [Google Finance](https://www.google.com/finance/?q={qq}) · '
+                            f'[Investing.com](https://www.investing.com/search/?q={qq})')
+            a1, a2, a3 = st.columns(3)
+            m_name = a1.text_input(UI["man_name"][lang], key=f"{cid}_mname", placeholder="Dangote Cement")
+            m_cur = a2.selectbox(UI["man_cur"][lang], ["EUR", "USD", "GBP", "CHF", "JPY", "CAD", "NGN", "ZAR", "OTHER"],
+                                 key=f"{cid}_mcur", format_func=lambda k: UI["man_other"][lang] if k == "OTHER" else k)
+            m_price = a3.number_input(UI["man_price"][lang], 0.0, 1e9, 0.0, 1.0, format="%.2f", key=f"{cid}_mprice")
+            m_rate = 1.0 if m_cur == "EUR" else (cached_rate(m_cur) if m_cur != "OTHER" else None)
+            b1, b2, b3 = st.columns(3)
+            if m_rate is None:
+                m_rate = b1.number_input(UI["man_rate"][lang].format(c=m_cur if m_cur != "OTHER" else "1"),
+                                         0.0, 1e6, 0.0, 0.0001, format="%.6f", key=f"{cid}_mrate")
+            else:
+                b1.text_input(UI["man_rate"][lang].format(c=m_cur), f"{m_rate:.6f}".rstrip("0").rstrip("."),
+                              disabled=True, key=f"{cid}_mrate_show_{m_cur}")
+            m_sector = b2.selectbox(UI["col_sector"][lang], [k for k in SECTORS if k not in ("guaranteed", "bonds")],
+                                    format_func=lambda k: SECTORS[k][lang], key=f"{cid}_msec",
+                                    index=list(SECTORS).index("unknown") - 2)
+            m_market = b3.selectbox(UI["col_market"][lang], list(MARKETS), format_func=lambda k: MARKETS[k][lang],
+                                    key=f"{cid}_mmkt", index=list(MARKETS).index("OTHER"))
+            c1, c2, c3 = st.columns(3)
+            m_exch = c1.text_input(UI["col_exchange"][lang], key=f"{cid}_mexch", placeholder="Nigerian Exchange")
+            m_amount = c2.number_input(UI["buy_amount"][lang], 0, 10_000_000, 10_000, 1000, key=f"{cid}_mamt")
+            m_acct = c3.selectbox(UI["sim_target"][lang], ["compte_titres", "pea", "assurance_vie"],
+                                  format_func=lambda k: ACCOUNT_LABELS[k][lang], key=f"{cid}_macct")
+            m_eur = m_price * (m_rate or 0)
+            if m_eur > 0:
+                st.caption(UI["man_eur"][lang].format(p=money(m_eur, lang) if m_eur >= 100 else f"{m_eur:.4f} €",
+                                                      n=num_fr(m_amount / m_eur, lang)))
+            if st.button(UI["buy_add"][lang], icon=":material/add_shopping_cart:", key=f"{cid}_madd",
+                         disabled=not (m_name and m_eur > 0)):
+                basket.append({"symbol": None, "name": m_name + " *", "amount": float(m_amount), "price_eur": m_eur,
+                               "account": m_acct, "asset_class": "equity", "sector": m_sector, "market": m_market,
+                               "exchange": m_exch or "–"})
+                st.rerun()
         sell = 0.0
         if top_stock:
             sell = st.slider(UI["sim_sell"][lang].format(name=top_stock[0]), 0, 100, 0, 5, format="%d%%",
@@ -1319,13 +1351,15 @@ with T_SIM:
                                         UI["col_value"][lang]: money(b["amount"], lang),
                                         UI["col_qty"][lang]: num_fr(b["amount"] / b["price_eur"], lang)}
                                        for b in basket]), hide_index=True, width="stretch")
+            if any(not b.get("symbol") for b in basket):
+                st.caption(UI["man_star"][lang])
             if st.button(UI["buy_clear"][lang], icon=":material/delete:"):
                 st.session_state[bkey] = []
                 st.rerun()
             # One-year path of each line, base 100, to compare them on one chart
             perf = []
             for b in basket:
-                h = cached_history(b["symbol"])
+                h = cached_history(b["symbol"]) if b.get("symbol") else None
                 if h:
                     perf += [{"date": d, "value": v / h[0][1] * 100, "name": b["name"]} for d, v in h]
             if perf:
@@ -1370,6 +1404,110 @@ with T_SIM:
             if rid not in old_flags:
                 lines.append(f"- {f.title}: **{UI['flag_new'][lang]}**")
         st.markdown("\n".join(lines) or "-")
+        st.caption(UI["news_rule"][lang])
+
+    # 4. Life and family: marry or PACS, one more child, and the questions a private banker asks
+    couple = avis.situation_famille == "marie_pacse"
+    rev = avis.revenu_imposable or 0
+    with st.container(border=True):
+        st.markdown(f"#### {UI['fam_t'][lang]}")
+        st.caption(UI["fam_help"][lang])
+        st.markdown(f"**{UI['fam_union_t'][lang]}**")
+        if couple:
+            st.caption(UI["fam_already"][lang])
+        else:
+            u1, u2 = st.columns([1, 3], gap="large")
+            partner = u1.number_input(UI["fam_partner"][lang], 0, 5_000_000, 20_000, 1000, key=f"{cid}_partner",
+                                      help=UI["fam_partner_help"][lang])
+            r = sim.marriage_pacs(rev, partner, children)
+            with u2:
+                kpi_cards([(UI["fam_sep"][lang], money(r["separate"], lang), UI["fam_per_year"][lang], False),
+                           (UI["fam_tog"][lang], money(r["together"], lang), UI["fam_per_year"][lang], False),
+                           (UI["fam_diff"][lang], money(abs(r["saving"]), lang),
+                            UI["fam_less" if r["saving"] >= 0 else "fam_more"][lang], False)])
+            st.caption(UI["fam_same_rule"][lang])
+        yes, no = UI["yes"][lang], UI["no"][lang]
+        st.dataframe(pd.DataFrame([
+            {"": UI["fam_row_tax"][lang], UI["fam_mar"][lang]: UI["fam_joint"][lang],
+             "PACS": UI["fam_joint"][lang], UI["fam_free"][lang]: UI["fam_sep_short"][lang]},
+            {"": UI["fam_row_inh"][lang], UI["fam_mar"][lang]: UI["fam_none"][lang],
+             "PACS": UI["fam_none"][lang], UI["fam_free"][lang]: UI["fam_heavy"][lang]},
+            {"": UI["fam_row_heir"][lang], UI["fam_mar"][lang]: yes, "PACS": UI["fam_will"][lang],
+             UI["fam_free"][lang]: UI["fam_will"][lang]},
+            {"": UI["fam_row_pension"][lang], UI["fam_mar"][lang]: yes, "PACS": no, UI["fam_free"][lang]: no},
+            {"": UI["fam_row_gift"][lang].format(a=money(N("donation_spouse_allowance"), lang)),
+             UI["fam_mar"][lang]: yes, "PACS": yes, UI["fam_free"][lang]: no},
+        ]), hide_index=True, width="stretch")
+        st.caption(UI["fam_table_src"][lang])
+
+        st.markdown(f"**{UI['fam_child_t'][lang]}**")
+        r = sim.new_child(rev, couple, children)
+        # Start from the real tax on the notice, like the PER: the brackets only give the difference
+        real = avis.impot_net if avis.impot_net is not None else r["before"]
+        kpi_cards([(UI["fam_parts"][lang], f'{num_fr(r["parts_before"], lang)} → {num_fr(r["parts_after"], lang)}',
+                    UI["fam_parts_sub"][lang], False),
+                   (UI["sim_tax_before"][lang], money(real, lang), UI["fam_notice"][lang], False),
+                   (UI["sim_tax_after"][lang], money(max(real - r["saving"], 0), lang), UI["fam_estimate"][lang], False),
+                   (UI["sim_saving"][lang], money(r["saving"], lang), UI["fam_per_year"][lang], False)])
+        st.caption(UI["fam_child_note"][lang].format(cap=money(N("qf_half_part_cap"), lang)))
+        if avis.revenus_source_etrangere:
+            st.warning(UI["sim_foreign"][lang], icon=":material/info:")
+
+        st.markdown(f"**{UI['fam_q_t'][lang]}**")
+        qs = list(UI["fam_q_always"][lang])
+        if children:
+            qs.append(UI["fam_q_kids"][lang])
+        if not couple:
+            qs.append(UI["fam_q_single"][lang])
+        if any(p.age >= 60 for p in people):
+            qs.append(UI["fam_q_70"][lang])
+        st.markdown("\n".join(f"- {x}" for x in qs))
+
+    # 5. Giving: charities, and children
+    with st.container(border=True):
+        st.markdown(f"#### {UI['give_t'][lang]}")
+        st.markdown(f"**{UI['give_charity_t'][lang]}**")
+        g1, g2 = st.columns(2)
+        a66 = g1.number_input(UI["give_66"][lang], 0, 10_000_000, 1_000, 100, key=f"{cid}_g66",
+                              help=UI["give_66_help"][lang])
+        a75 = g2.number_input(UI["give_75"][lang], 0, 10_000_000, 0, 100, key=f"{cid}_g75",
+                              help=UI["give_75_help"][lang])
+        tax_now = avis.impot_net if avis.impot_net is not None else sim.income_tax(rev, avis.nombre_parts)
+        g = sim.charity_gifts(a66, a75, rev, tax_now)
+        kpi_cards([(UI["give_given"][lang], money(g["given"], lang), UI["fam_per_year"][lang], False),
+                   (UI["give_red"][lang], money(g["used"], lang), UI["give_red_sub"][lang], False),
+                   (UI["give_cost"][lang], money(g["real_cost"], lang), UI["give_cost_sub"][lang], False),
+                   (UI["give_carry"][lang], money(g["carry"], lang), UI["give_carry_sub"][lang], g["carry"] > 0)])
+        if g["reduction"] > g["used"]:
+            st.caption(UI["give_lost"][lang].format(t=money(tax_now, lang)))
+        st.caption(UI["give_note"][lang].format(c=money(N("gift_help_ceiling"), lang), l=money(g["limit"], lang)))
+
+        st.markdown(f"**{UI['give_kids_t'][lang]}**")
+        if not children:
+            st.caption(UI["give_no_kids"][lang])
+        else:
+            givers = min(len(people), 2)
+            k1, k2 = st.columns([1, 1], gap="large")
+            per_child = k1.number_input(UI["give_per_child"][lang], 0, 50_000_000, 100_000 * givers, 10_000,
+                                        key=f"{cid}_gkid")
+            extra_cash = k2.checkbox(UI["give_790g"][lang].format(a=money(N("donation_cash_extra"), lang)),
+                                     key=f"{cid}_g790g", help=UI["give_790g_help"][lang])
+            from datetime import date
+            days_left = (date.fromisoformat(N("donation_home_end")) - date.today()).days
+            extra_home = False
+            if days_left >= 0:
+                extra_home = k2.checkbox(UI["give_home"][lang].format(a=money(N("donation_home_extra"), lang)),
+                                         key=f"{cid}_ghome", help=UI["give_home_help"][lang])
+            d = sim.gift_to_children(per_child, children, givers, extra_cash, extra_home)
+            kpi_cards([(UI["give_total"][lang], money(d["total"], lang),
+                        UI["give_total_sub"][lang].format(n=children, g=givers), False),
+                       (UI["give_free"][lang], money(d["free"], lang), UI["give_free_sub"][lang], False),
+                       (UI["give_duties"][lang], money(d["tax"], lang),
+                        UI["give_rate"][lang].format(r=pct(d["rate"], lang)), False)])
+            if days_left >= 0:
+                st.info(UI["give_home_window"][lang].format(d=days_left, a=money(N("donation_home_extra"), lang)),
+                        icon=":material/schedule:")
+            st.caption(UI["give_kids_note"][lang].format(a=money(N("donation_child_allowance"), lang)))
         st.caption(UI["news_rule"][lang])
 
 # ---- UPDATE THE DOCUMENTS OF THIS CLIENT ------------------------------------
