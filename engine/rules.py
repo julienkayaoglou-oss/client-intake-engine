@@ -253,6 +253,76 @@ def rule_international(c: ClientFile, lang="en") -> Optional[Flag]:
 
 
 # ---------------------------------------------------------------------------
+# Flags 9 to 13: full balance sheet, investor profile, family protection
+# ---------------------------------------------------------------------------
+def rule_ifi(c: ClientFile, lang="en") -> Optional[Flag]:
+    from .wealth import ifi
+    if not c.profile.real_estate:
+        return None
+    r = ifi(c)
+    limit = money(N("ifi_threshold"), lang)
+    if r["due"]:
+        return Flag("ifi", t("ifi.title", lang), "medium",
+                    t("ifi.reason", lang, net=money(r["net"], lang), limit=limit, tax=money(r["tax"], lang)),
+                    t("ifi.talk", lang), ["ifi_threshold", "ifi_brackets", "ifi_main_home_allowance"])
+    if 0 < r["gap"] <= N("ifi_threshold") * 0.15:
+        return Flag("ifi", t("ifi.title_near", lang), "low",
+                    t("ifi.reason_near", lang, net=money(r["net"], lang), gap=money(r["gap"], lang), limit=limit),
+                    t("ifi.talk", lang), ["ifi_threshold", "ifi_main_home_allowance"])
+    return None
+
+
+def rule_debt(c: ClientFile, lang="en") -> Optional[Flag]:
+    from .wealth import budget_view
+    b = budget_view(c)
+    if not b or b["ratio_ok"]:
+        return None
+    return Flag("debt", t("debt.title", lang), "medium",
+                t("debt.reason", lang, loans=money(b["loans"], lang), income=money(b["income"], lang),
+                  ratio=pct(b["ratio"], lang)),
+                t("debt.talk", lang), ["debt_ratio_max"])
+
+
+def rule_emergency(c: ClientFile, lang="en") -> Optional[Flag]:
+    from .wealth import emergency
+    if not c.statement:
+        return None
+    e = emergency(c, total_cash(c))
+    if not e or e["ok"]:
+        return None
+    return Flag("emergency", t("emerg.title", lang), "medium",
+                t("emerg.reason", lang, months=f"{e['months']:.1f}".replace(".", "," if lang != "en" else "."),
+                  target=N("emergency_months")),
+                t("emerg.talk", lang), ["emergency_months"])
+
+
+def rule_suitability(c: ClientFile, lang="en") -> Optional[Flag]:
+    from .suitability import PROFILES, adequacy, profile
+    if not c.statement:
+        return None
+    if not c.profile.risk:
+        return Flag("suitability", t("suit.missing_title", lang), "high", t("suit.missing", lang),
+                    t("suit.missing_talk", lang), ["mifid_suitability"])
+    p = profile(c.profile.risk)
+    a = adequacy(c, p["max_sri"])
+    if a["fits"]:
+        return None
+    return Flag("suitability", t("suit.title", lang), "high",
+                t("suit.reason", lang, profile=PROFILES[p["level"]][lang], max=p["max_sri"],
+                  avg=f"{a['avg']:.1f}".replace(".", "," if lang != "en" else "."), above=pct(a["above_share"], lang)),
+                t("suit.talk", lang), ["mifid_suitability", "sri_scale"])
+
+
+def rule_partner(c: ClientFile, lang="en") -> Optional[Flag]:
+    pr = c.profile
+    if len(pr.people) < 2 or pr.union not in ("pacs", "cohabiting") or pr.has_will:
+        return None
+    key = "partner.reason_pacs" if pr.union == "pacs" else "partner.reason_free"
+    return Flag("partner", t("partner.title", lang), "high", t(key, lang), t("partner.talk", lang),
+                ["spouse_legal_share", "other_heir_rate"])
+
+
+# ---------------------------------------------------------------------------
 # YOUR RULE: an empty slot for your own idea (optional). See the README.
 # ---------------------------------------------------------------------------
 def rule_my_rule(c: ClientFile, lang="en") -> Optional[Flag]:
@@ -261,7 +331,8 @@ def rule_my_rule(c: ClientFile, lang="en") -> Optional[Flag]:
 
 ALL_RULES = [
     rule_per, rule_wrappers, rule_high_income, rule_concentration, rule_cash,
-    rule_assurance_vie_70, rule_open_pea, rule_international, rule_my_rule,
+    rule_assurance_vie_70, rule_open_pea, rule_international,
+    rule_ifi, rule_debt, rule_emergency, rule_suitability, rule_partner, rule_my_rule,
 ]
 
 PRIORITY = {"high": 0, "medium": 1, "low": 2}

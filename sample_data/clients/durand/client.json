@@ -22,7 +22,50 @@
         "country_of_work": null
       }
     ],
-    "children": 3
+    "children": 3,
+    "union": "marriage",
+    "regime": "communaute",
+    "has_will": false,
+    "av_beneficiary": "children",
+    "real_estate": [
+      {
+        "name": "Appartement, Neuilly",
+        "kind": "main_home",
+        "value": 1400000,
+        "owner": "Joint"
+      },
+      {
+        "name": "Maison de vacances, Knokke (BE)",
+        "kind": "second_home",
+        "value": 520000,
+        "owner": "Joint"
+      },
+      {
+        "name": "SCPI Rendement (fictional)",
+        "kind": "scpi",
+        "value": 300000,
+        "owner": "Bernard Durand",
+        "rent_year": 13500
+      }
+    ],
+    "debts": [],
+    "budget": {
+      "income_month": 14500,
+      "spending_month": 7800
+    },
+    "risk": {
+      "horizon": 1,
+      "knowledge": 2,
+      "experience": 3,
+      "reaction": 1,
+      "loss": 1,
+      "objective": 1,
+      "esg": 0,
+      "date": "2026-11-30"
+    },
+    "retirement_age": 62,
+    "pension_month": 8000,
+    "target_month": 9500
   },
   "avis": {
     "salaires": null,

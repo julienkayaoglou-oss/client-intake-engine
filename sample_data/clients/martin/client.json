@@ -12,7 +12,25 @@
         "country_of_work": "CH"
       }
     ],
-    "children": 0
+    "children": 0,
+    "union": "single",
+    "budget": {
+      "income_month": 6900,
+      "spending_month": 3300
+    },
+    "risk": {
+      "horizon": 3,
+      "knowledge": 1,
+      "experience": 1,
+      "reaction": 3,
+      "loss": 2,
+      "objective": 3,
+      "esg": 2,
+      "date": "2026-11-30"
+    },
+    "retirement_age": 64,
+    "pension_month": 2900,
+    "target_month": 4200
   },
   "avis": {
     "salaires": null,

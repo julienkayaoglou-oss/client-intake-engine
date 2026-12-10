@@ -18,6 +18,14 @@ The AI is switched off on the public demo, so it costs nothing.
   they own, rates that move their savings), each with the reason in the client's own numbers. Trusted sources
   only, listed in `engine/news.py` and checked by a test. The app never says buy or sell (MiFID II): it shows
   what to discuss.
+- **Balance sheet tab:** bank accounts + real estate - loans = net wealth; real estate wealth tax (IFI) estimate;
+  monthly budget, what can be saved, debt ratio (35% bank limit) and safety cushion.
+- **Investor profile tab (MiFID II):** 7-question questionnaire, profile from Prudent to Offensive (the most prudent
+  answer wins), risk of each line on the 1-7 scale, does the portfolio fit, and a draft suitability report (PDF).
+- **Inheritance tab:** if one person died today, who receives what (spouse options, children, assurance-vie by
+  beneficiary) and the tax; partner without protection is flagged.
+- **Fees, retirement, follow-up:** yearly fees and their cost over 10 years; retirement projection to age 95;
+  reminders found in the documents (PEA 5 years, assurance-vie 8 years, age 70, 31 December) plus tasks, as a calendar file.
 - **Compare clients:** all clients side by side, sortable, with what each one owns.
 - **Update documents:** a new tax notice or bank statement can replace the old one on an existing client.
 

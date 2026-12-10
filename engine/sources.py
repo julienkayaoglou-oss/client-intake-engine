@@ -329,6 +329,173 @@ SOURCES: dict[str, Number] = {
         url="https://www.impots.gouv.fr/particulier/questions/comment-dois-je-calculer-les-droits-de-succession",
         checked=CHECKED,
     ),
+    # ---------------- FRANCE: real estate wealth tax (IFI) ----------------
+    "ifi_threshold": Number(
+        value=1_300_000,
+        kind="law",
+        meaning="IFI is due when NET real estate wealth on 1 January is above this amount",
+        source="CGI art. 964 and 977 (service-public.gouv.fr, checked 6 March 2026)",
+        url="https://www.service-public.gouv.fr/particuliers/vosdroits/F138",
+        checked=CHECKED,
+    ),
+    "ifi_brackets": Number(
+        value=[(0, 0.0), (800_000, 0.005), (1_300_000, 0.007), (2_570_000, 0.01), (5_000_000, 0.0125),
+               (10_000_000, 0.015)],
+        kind="law",
+        meaning="IFI rates on net taxable real estate. Each pair = (amount where the rate starts, rate).",
+        source="CGI art. 977",
+        url="https://www.service-public.gouv.fr/particuliers/vosdroits/F138",
+        checked=CHECKED,
+    ),
+    "ifi_decote": Number(
+        value=(1_400_000, 17_500, 0.0125),
+        kind="law",
+        meaning="Reduction between 1.3 and 1.4 million: 17,500 € minus 1.25% of net taxable real estate",
+        source="CGI art. 977",
+        url="https://www.service-public.gouv.fr/particuliers/vosdroits/F138",
+        checked=CHECKED,
+    ),
+    "ifi_main_home_allowance": Number(
+        value=0.30,
+        kind="law",
+        meaning="The main home owned directly (not through an SCI) counts for 70% of its value",
+        source="CGI art. 973",
+        url="https://www.indy.fr/guide/sci/fiscalite/ifi/bareme/",
+        checked=CHECKED,
+    ),
+    # ---------------- Loans (bank rule) ----------------
+    "debt_ratio_max": Number(
+        value=0.35,
+        kind="law",
+        meaning="Banks may lend if loan payments stay under 35% of net income (insurance included). "
+                "Banks can go above for 20% of their new loans.",
+        source="HCSF norm (legally binding since 1 Jan 2022), ACPR report on housing loans 2025",
+        url="https://acpr.banque-france.fr/system/files/2026-07/202607_AS183_Financement_habitat_2025.pdf",
+        checked=CHECKED,
+    ),
+    "emergency_months": Number(
+        value=3,
+        kind="policy",
+        meaning="Keep at least 3 months of spending on accounts that can be used at once",
+        source="Our choice: common advice from banks and consumer guides (3 to 6 months)",
+        url="",
+        checked=CHECKED,
+    ),
+    # ---------------- Inheritance ----------------
+    "reserve_children": Number(
+        value={1: 1 / 2, 2: 2 / 3, 3: 3 / 4},
+        kind="law",
+        meaning="Part of the estate that MUST go to the children (réserve): 1 child 1/2, 2 children 2/3, "
+                "3 or more 3/4. The rest (quotité disponible) can go to anyone by will.",
+        source="Code civil art. 913",
+        url="https://www.legifrance.gouv.fr/codes/id/LEGISCTA000006150544/",
+        checked=CHECKED,
+    ),
+    "spouse_legal_share": Number(
+        value=0.25,
+        kind="law",
+        meaning="Without a will, a married spouse gets 1/4 in full ownership, or (if all children are "
+                "common) can choose the usufruct of everything instead. A PACS partner gets nothing without a will.",
+        source="Code civil art. 757 (notaires.fr)",
+        url="https://www.notaires.fr/fr/donation-succession/succession/les-droits-du-conjoint-survivant",
+        checked=CHECKED,
+    ),
+    "usufruct_scale": Number(
+        value=[(21, 0.9), (31, 0.8), (41, 0.7), (51, 0.6), (61, 0.5), (71, 0.4), (81, 0.3), (91, 0.2), (999, 0.1)],
+        kind="law",
+        meaning="Value of a usufruct by age of the person who has it. Pair = (under this age, share of full value).",
+        source="CGI art. 669",
+        url="https://bofip.impots.gouv.fr/export/pdf/3849",
+        checked=CHECKED,
+    ),
+    "av_990i_rates": Number(
+        value=(852_500, 0.20, 0.3125),
+        kind="law",
+        meaning="Assurance-vie paid before 70, above the 152,500 € allowance: 20% up to 852,500 € per beneficiary, "
+                "31.25% above. Husband, wife and PACS partner pay nothing.",
+        source="CGI art. 990 I (Allianz guide, 6 Nov 2026)",
+        url="https://www.allianz.fr/assurance-particulier/epargne-retraite/assurance-vie/conseils-pratiques/fiscalite-deces-assurance-vie.html",
+        checked=CHECKED,
+    ),
+    "other_heir_rate": Number(
+        value=(1_594, 0.60),
+        kind="law",
+        meaning="People with no family link (for example an unmarried partner): allowance 1,594 €, then 60%",
+        source="CGI art. 777 and 788 (notaires.fr, updated 28 Aug 2025)",
+        url="https://www.notaires.fr/fr/donation-succession/succession/succession-ordres-des-heritiers-et-bareme-des-droits-de-succession",
+        checked=CHECKED,
+    ),
+    # ---------------- Fees ----------------
+    "fee_av_uc": Number(
+        value=0.0088,
+        kind="fact",
+        meaning="Average yearly management fee of assurance-vie contracts on units (UC), 2025",
+        source="ACPR data in the CCSF savings products report (OPEF), 25 June 2026",
+        url="https://www.moneyvox.fr/assurance-vie/actualites/109415/votre-contrat-est-il-plus-gourmand-en-frais-que-la-moyenne",
+        checked=CHECKED,
+    ),
+    "fee_av_euro": Number(
+        value=0.0067,
+        kind="fact",
+        meaning="Average yearly management fee of assurance-vie contracts on the fonds euros, 2025",
+        source="ACPR data in the CCSF savings products report (OPEF), 25 June 2026",
+        url="https://www.moneyvox.fr/assurance-vie/actualites/109415/votre-contrat-est-il-plus-gourmand-en-frais-que-la-moyenne",
+        checked=CHECKED,
+    ),
+    "fee_fund_active": Number(
+        value=0.013,
+        kind="fact",
+        meaning="Average yearly ongoing charges of French equity funds and diversified funds, 2025",
+        source="AMF, 27 April 2026",
+        url="https://www.amf-france.org/fr/actualites-publications/actualites/les-frais-des-placements-financiers-continuent-de-baisser-en-particulier-ceux-des-fonds",
+        checked=CHECKED,
+    ),
+    "fee_etf": Number(
+        value=0.002,
+        kind="policy",
+        meaning="Yearly fee used for an index fund (ETF) when its own fee is not known",
+        source="Our choice: a typical world index ETF. Check the fund's key information document (DIC).",
+        url="",
+        checked=CHECKED,
+    ),
+    # ---------------- Investor profile (MiFID II) ----------------
+    "mifid_suitability": Number(
+        value="ESMA35-43-3172",
+        kind="law",
+        meaning="The bank must know the client (knowledge and experience, money situation including the loss "
+                "the client can bear, goals including risk tolerance, sustainability wishes) before advising, "
+                "and give a suitability report.",
+        source="MiFID II Directive 2014/65/EU art. 25; ESMA guidelines on suitability, 23 Sept 2022",
+        url="https://www.esma.europa.eu/node/101543",
+        checked=CHECKED,
+    ),
+    "sri_scale": Number(
+        value={"cash": 1, "fonds_euros": 1, "bond": 2, "fund": 4, "etf": 4, "equity": 6, "other": 4},
+        kind="policy",
+        meaning="Risk level 1 (low) to 7 (high), as on a key information document (SRI). Used only when the "
+                "real document is not known: estimate by type.",
+        source="Our choice, based on the PRIIPs SRI scale (AMF guide). Emerging market equity funds are often 6 or 7.",
+        url="https://www.amf-france.org/sites/institutionnel/files/pdf/59166/fr/Document_d%27informations_cles__comprendre_l%27information_sur_le_risque_du_placement.pdf",
+        checked=CHECKED,
+    ),
+    # ---------------- Retirement projection ----------------
+    "inflation_target": Number(
+        value=0.02,
+        kind="fact",
+        meaning="Inflation used in projections: the ECB target",
+        source="European Central Bank, monetary policy strategy",
+        url="https://www.ecb.europa.eu/mopo/strategy/html/index.en.html",
+        checked=CHECKED,
+    ),
+    "projection_returns": Number(
+        value={1: 0.015, 2: 0.025, 3: 0.035, 4: 0.045, 5: 0.055},
+        kind="policy",
+        meaning="Yearly return after fees used for each investor profile (1 prudent to 5 offensive). "
+                "Not a promise: past results do not predict the future.",
+        source="Our choice, prudent assumptions. Fonds euros 2025 average: 2.63% (ACPR).",
+        url="",
+        checked=CHECKED,
+    ),
     # ---------------- Number checks ----------------
     "tolerance_eur": Number(
         value=5,

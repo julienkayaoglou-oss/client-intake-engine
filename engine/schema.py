@@ -97,9 +97,67 @@ class Person(BaseModel):
     country_of_work: Optional[str] = None
 
 
+class Property(BaseModel):
+    """A real estate asset (not on the bank statement: typed by the advisor)."""
+    name: str
+    kind: Literal["main_home", "second_home", "rental", "scpi", "land", "other"] = "other"
+    value: float
+    owner: str = Field("joint", description="'joint', or the name of one person")
+    via_sci: bool = Field(False, description="Held through a company (SCI): no 30% IFI allowance on a main home")
+    rent_year: Optional[float] = Field(None, description="Rent received per year, before costs")
+
+
+class Debt(BaseModel):
+    name: str
+    kind: Literal["mortgage", "consumer", "other"] = "mortgage"
+    remaining: float = Field(description="Capital still owed")
+    monthly: float = Field(0, description="Monthly payment, insurance included")
+    end_year: Optional[int] = None
+    rate: Optional[float] = Field(None, description="Interest rate, e.g. 0.032 for 3.2%")
+    property: Optional[str] = Field(None, description="Name of the property it paid for (for IFI)")
+    owner: str = "joint"
+
+
+class Budget(BaseModel):
+    income_month: float = Field(description="Household net income per month, after tax")
+    spending_month: float = Field(description="Spending per month, WITHOUT loan payments")
+
+
+class RiskAnswers(BaseModel):
+    """Answers to the investor questionnaire (MiFID II). Each answer = index of the choice (0 = most prudent)."""
+    horizon: int = 0
+    knowledge: int = 0
+    experience: int = 0
+    reaction: int = 0
+    loss: int = 0
+    objective: int = 0
+    esg: int = 0
+    date: Optional[str] = None
+
+
+class Action(BaseModel):
+    """A follow-up task typed by the advisor."""
+    text: str
+    due: str = Field(description="YYYY-MM-DD")
+    done: bool = False
+
+
 class ClientProfile(BaseModel):
     people: list[Person]
     children: int = 0
+    # Family and wealth facts that are not on the two documents (typed by the advisor)
+    union: Optional[Literal["marriage", "pacs", "cohabiting", "single"]] = None
+    regime: Optional[Literal["communaute", "separation"]] = Field(None, description="Marriage contract")
+    has_will: bool = False
+    av_beneficiary: Literal["spouse", "children", "other"] = "spouse"
+    real_estate: list[Property] = Field(default_factory=list)
+    debts: list[Debt] = Field(default_factory=list)
+    budget: Optional[Budget] = None
+    risk: Optional[RiskAnswers] = None
+    retirement_age: Optional[int] = None
+    pension_month: Optional[float] = Field(None, description="Expected pension per month (info-retraite.fr)")
+    target_month: Optional[float] = Field(None, description="Income wanted per month in retirement")
+    actions: list[Action] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

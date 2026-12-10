@@ -22,7 +22,71 @@
         "country_of_work": "FR"
       }
     ],
-    "children": 2
+    "children": 2,
+    "union": "marriage",
+    "regime": "communaute",
+    "has_will": false,
+    "av_beneficiary": "spouse",
+    "real_estate": [
+      {
+        "name": "Maison, Thionville",
+        "kind": "main_home",
+        "value": 620000,
+        "owner": "Joint"
+      },
+      {
+        "name": "Appartement loué, Metz",
+        "kind": "rental",
+        "value": 240000,
+        "owner": "Joint",
+        "rent_year": 10800
+      }
+    ],
+    "debts": [
+      {
+        "name": "Prêt maison",
+        "kind": "mortgage",
+        "remaining": 280000,
+        "monthly": 1950,
+        "end_year": 2041,
+        "rate": 0.014,
+        "property": "Maison, Thionville",
+        "owner": "Joint"
+      },
+      {
+        "name": "Prêt appartement",
+        "kind": "mortgage",
+        "remaining": 160000,
+        "monthly": 1100,
+        "end_year": 2039,
+        "rate": 0.031,
+        "property": "Appartement loué, Metz",
+        "owner": "Joint"
+      }
+    ],
+    "budget": {
+      "income_month": 11900,
+      "spending_month": 5600
+    },
+    "risk": {
+      "horizon": 3,
+      "knowledge": 2,
+      "experience": 3,
+      "reaction": 2,
+      "loss": 2,
+      "objective": 2,
+      "esg": 1,
+      "date": "2026-11-30"
+    },
+    "retirement_age": 64,
+    "pension_month": 5200,
+    "target_month": 7500,
+    "actions": [
+      {
+        "text": "Envoyer la liste des pièces pour ouvrir le PER",
+        "due": "2026-12-18"
+      }
+    ]
   },
   "avis": {
     "salaires": 62000,

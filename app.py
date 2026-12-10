@@ -33,6 +33,7 @@ from engine.news import GROUPS as NEWS_GROUPS, NEWS, NEWS_CHECKED, STATUS as NEW
 from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, HOW, RULES_TABLE, SAMPLE_LABELS,
                             SITUATIONS, STEPS, UI)
 from engine.validator import run_checks
+from engine import estate as est, fees as feesmod, followup, retirement, suitability as suit, wealth
 
 load_dotenv()  # reads ANTHROPIC_API_KEY (and APP_PASSWORD) from the .env file on your computer
 st.set_page_config(page_title="Client Intake Engine", page_icon=":material/account_balance:", layout="wide")
@@ -150,6 +151,12 @@ st.markdown("""
 # The look of the app: white page, indigo frame and band, cool tints on number cards.
 LOOK_CSS = """
 .stApp, [data-testid="stHeader"] {background:#ffffff;}
+.probox {background:#e6e9fc; border-radius:14px; padding:1.1rem 1.3rem; margin-bottom:.6rem;}
+.probox .l {color:#4f5a8f; font-size:.85rem;} .probox .v {font-size:1.9rem; font-weight:700; color:#1d2320; line-height:1.3;}
+.probox .s {color:#6b736f; font-size:.82rem; margin-bottom:.8rem;}
+.segs {display:grid; grid-template-columns:repeat(5,1fr); gap:4px;}
+.seg {background:#fff; border-radius:6px; height:30px; display:flex; align-items:center; justify-content:center;}
+.seg span {font-size:.72rem; color:#6b736f;} .seg.on {background:#3d4fb8;} .seg.on span {color:#fff;}
 .hello, .chead {background:#2f3c96; border:none; border-radius:18px; color:#fff;}
 .hello {padding:1.5rem 1.8rem;}
 .chead {padding:1.3rem 1.6rem;}
@@ -276,14 +283,15 @@ def initials(text):
     return "".join(w[0] for w in words[:2]).upper() or "?"
 
 
-def kpi_cards(items):
-    """items: (label, value, small text, warn?) -> a row of number cards."""
+def kpi_cards(items, cols=None):
+    """items: (label, value, small text, warn?) -> a row of number cards. cols: fixed number of cards per row."""
     watch = {"en": "To watch", "fr": "À surveiller", "de": "Im Blick behalten"}[lang]
     html = "".join(f'<div class="kpi{" warn" if w else ""}"><div class="ic"></div><div class="l">{lbl}</div><div class="v">{v}</div>'
                    f'<div class="s">{sub}</div>'
                    + (f'<div class="att"><span class="dot"></span>{watch}</div>' if w else "") + '</div>'
                    for lbl, v, sub, w in items)
-    st.markdown(f'<div class="kpis">{html}</div>', unsafe_allow_html=True)
+    style = f' style="grid-template-columns:repeat({cols},minmax(0,1fr))"' if cols else ""
+    st.markdown(f'<div class="kpis"{style}>{html}</div>', unsafe_allow_html=True)
 
 
 def set_mode(mode, pick=None):
@@ -797,7 +805,9 @@ if st.session_state.mode == "compare":
                        if p.asset_class in ("equity", "fund"))
         rate = marginal_rate(c.avis.revenu_imposable, c.avis.nombre_parts) if c.avis.revenu_imposable else 0
         rows.append({UI["client_no"][lang]: no_of(k), UI["client"][lang]: label_of(k, lang).split(":")[0],
+                     UI["k_net"][lang]: wealth.net_wealth(c)["net"],
                      UI["k_assets"][lang]: c.statement.grand_total,
+                     UI["t_profile"][lang]: suit.PROFILES[suit.profile(c.profile.risk)["level"]][lang] if c.profile.risk else "–",
                      UI["k_income"][lang]: c.avis.revenu_imposable,
                      UI["k_tmi"][lang]: rate * 100,
                      UI["k_cash"][lang]: total_cash(c) / tot * 100,
@@ -812,6 +822,7 @@ if st.session_state.mode == "compare":
                             "name": CLASS_LABELS[key][lang], "value": by_cls[key], "pct": pct(by_cls[key] / tot, lang)})
     pcol = lambda lbl: st.column_config.ProgressColumn(lbl, format="%.0f%%", min_value=0, max_value=100)  # noqa: E731
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
+        UI["k_net"][lang]: st.column_config.NumberColumn(UI['k_net'][lang] + ' (€)', format="localized"),
         UI["k_assets"][lang]: st.column_config.NumberColumn(UI['k_assets'][lang] + ' (€)', format="localized"),
         UI["k_income"][lang]: st.column_config.NumberColumn(UI['k_income'][lang] + ' (€)', format="localized"),
         UI["k_tmi"][lang]: st.column_config.NumberColumn(format="%.0f%%"),
@@ -872,8 +883,24 @@ with pop_col.popover(UI["edit_profile"][lang], width="stretch"):
             people.append(Person(name=name, age=age, nationalities=nats, country_of_residence=res,
                                  country_of_work=None if work == "None" else work))
     children = st.number_input(UI["children"][lang], 0, 15, base["profile"]["children"], key=f"{cid}kids")
+    bp = base["profile"]
+    u_opts = UI["union_opts"][lang]
+    default_union = bp.get("union") or ("marriage" if avis.situation_famille == "marie_pacse"
+                                        else "single" if len(people) < 2 else "cohabiting")
+    union = st.selectbox(UI["union"][lang], list(u_opts), list(u_opts).index(default_union),
+                         format_func=lambda k: u_opts[k], key=f"{cid}union{lang}")
+    regime = bp.get("regime")
+    if union == "marriage":
+        r_opts = UI["regime_opts"][lang]
+        regime = st.selectbox(UI["regime"][lang], list(r_opts), list(r_opts).index(regime or "communaute"),
+                              format_func=lambda k: r_opts[k], key=f"{cid}regime{lang}")
+    has_will = st.checkbox(UI["has_will"][lang], bp.get("has_will", False), key=f"{cid}will")
+    b_opts = UI["av_benef_opts"][lang]
+    av_benef = st.selectbox(UI["av_benef"][lang], list(b_opts), list(b_opts).index(bp.get("av_beneficiary", "spouse")),
+                            format_func=lambda k: b_opts[k], key=f"{cid}avb{lang}")
 
-profile = ClientProfile(people=people, children=children)
+profile = ClientProfile(**{**base["profile"], "people": [p.model_dump() for p in people], "children": children,
+                           "union": union, "regime": regime, "has_will": has_will, "av_beneficiary": av_benef})
 client = ClientFile(profile=profile, avis=avis, statement=statement)
 statement_doc = statement  # the statement as written, for the Documents tab
 # Live prices: each share = number of shares x live price. Every number below then uses live values.
@@ -896,6 +923,23 @@ cash = total_cash(client)
 stocks = [(p.name, p.market_value) for a in statement.accounts for p in a.positions if p.asset_class == "equity"]
 top_stock = max(stocks, key=lambda x: x[1]) if stocks else None
 per_room = (avis.plafond_per_declarant1 or 0) + (avis.plafond_per_declarant2 or 0)
+# Full balance sheet, investor profile, fees (private banker tools)
+nw = wealth.net_wealth(client)
+ifi_r = wealth.ifi(client)
+bud = wealth.budget_view(client)
+emerg = wealth.emergency(client, cash)
+risk_p = suit.profile(client.profile.risk) if client.profile.risk else None
+ade = suit.adequacy(client, risk_p["max_sri"]) if risk_p else None
+fee_r = feesmod.fees(client)
+
+
+def save_profile(key, value, tab=None):
+    """Store a fact typed by the advisor in the client file, then redraw the page on the same tab."""
+    st.session_state.clients[cid]["data"]["profile"][key] = value
+    st.session_state[f"saved_{cid}"] = True
+    if tab:
+        st.session_state[f"tab_{cid}"] = tab
+    st.rerun()
 n_ok = sum(c.passed for c in checks)
 
 tags = []
@@ -904,7 +948,7 @@ for p in people:
     if p.country_of_work and p.country_of_work != p.country_of_residence:
         tags.append(f'{UI["works_in"][lang]} {country(p.country_of_work, lang)}')
 family = UI["couple"][lang] if avis.situation_famille == "marie_pacse" else SITUATIONS[avis.situation_famille][lang]
-tags.append(f'{family} · {children} {UI["children"][lang].lower()} · {avis.nombre_parts:g} {UI["tax_parts"][lang]}')
+tags.append(f'{family} · {children} {UI["children"][lang] if lang == "de" else UI["children"][lang].lower()} · {avis.nombre_parts:g} {UI["tax_parts"][lang]}')
 _bg, _fg = AV[list(st.session_state.clients).index(cid) % len(AV)]
 banner_slot.markdown(f'''<div class="chead" style="--avbg:{_bg};--avfg:{_fg}"><div class="who"><div class="av">{initials(title)}</div><div><h2>{title}</h2><div class="sub">{desc.strip()}</div>
 <div class="tags">{"".join(f'<span>{x}</span>' for x in tags)}</div></div></div>
@@ -924,11 +968,17 @@ def make_deck():
         "title": title, "subtitle": desc.strip(), "client_no": str(no_of(cid)),
         "date": date.today().strftime("%d/%m/%Y") if lang != "en" else date.today().isoformat(),
         "labels": labels,
-        "hero": [(UI["k_assets"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang]),
+        "hero": [(UI["k_net"][lang], money(nw["net"], lang), UI["k_net_sub"][lang]) if profile.real_estate else
+                 (UI["k_assets"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang]),
                  (UI["k_income_year"][lang], money(income["total"], lang), UI["k_income_year_sub"][lang]),
                  (UI["k_tmi"][lang], pct(tmi, lang) if tmi is not None else "-", UI["kpi_tmi_sub"][lang])],
         "glance_note": UI["deck_glance_note"][lang].format(n=len(flags), h=sum(f.priority == "high" for f in flags)),
-        "donut": (UI["chart_classes"][lang], [(CLASS_LABELS[k][lang], money(by_class_[k], lang), by_class_[k])
+        "donut": (UI["bil_chart"][lang], [(UI["bil_cat"][lang][k], money(v, lang), v) for k, v in
+                                          {"cash": cash, "invest": statement.grand_total - cash,
+                                           "main_home": sum(p.value for p in profile.real_estate if p.kind == "main_home"),
+                                           "other_re": sum(p.value for p in profile.real_estate if p.kind != "main_home")}.items() if v > 0])
+                 if profile.real_estate else
+                 (UI["chart_classes"][lang], [(CLASS_LABELS[k][lang], money(by_class_[k], lang), by_class_[k])
                                               for k in CLASS_ORDER if by_class_.get(k)]),
         "top": [(r["name"], money(r["value"], lang), r["weight"]) for r in prow_[:6]],
         "top_note": live_txt,
@@ -951,10 +1001,19 @@ with exp_col.popover(UI["deck_btn"][lang], icon=":material/slideshow:", width="s
                            mime="application/vnd.openxmlformats-officedocument.presentationml.presentation")
         st.download_button("PDF", pdf_bytes, f"{fname}.pdf", icon=":material/download:", width="stretch",
                            mime="application/pdf")
-tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_portfolio"][lang],
-                f"{UI['t_news'][lang]} ({len(news_items)})",
-                UI["t_sim"][lang], UI["t_brief"][lang], UI["t_file"][lang]])
-T_OVERVIEW, T_FLAGS, T_PORTFOLIO, T_NEWS, T_SIM, T_BRIEF, T_FILE = tabs
+# After a save, stay on the tab where the advisor was (labels with counts can change after a save).
+_tab_labels = [UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_bilan"][lang],
+               UI["t_portfolio"][lang], UI["t_profile"][lang], f"{UI['t_news'][lang]} ({len(news_items)})",
+               UI["t_sim"][lang], UI["t_estate"][lang], UI["t_brief2"][lang], UI["t_file"][lang]]
+_goto = st.session_state.get(f"tab_{cid}")
+_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[4], "follow": _tab_labels[8]}.get(_goto)
+tabs = st.tabs(_tab_labels, default=_tab_default)
+T_OVERVIEW, T_FLAGS, T_BILAN, T_PORTFOLIO, T_PRO, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
+if st.session_state.pop(f"saved_{cid}", False):
+    st.toast(UI["saved"][lang], icon=":material/check:")
+with T_BRIEF:
+    T_NOTE, T_FOLLOW = st.tabs([UI["t_brief"][lang], UI["fu_t"][lang]],
+                               default=UI["fu_t"][lang] if _goto == "follow" else None)
 with T_FILE:
     T_DATA, T_CHECKS, T_UPDATE = st.tabs([UI["t_docs"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})",
                                           UI["t_update"][lang]])
@@ -964,7 +1023,8 @@ with T_OVERVIEW:
     cash_share = cash / total
     stock_share = top_stock[1] / total if top_stock else 0
     kpi_cards([
-        (UI["k_assets"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang], False),
+        (UI["k_net"][lang], money(nw["net"], lang), UI["k_net_sub"][lang], False),
+        (UI["k_fin"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang], False),
         (f"{UI['k_income'][lang]} {avis.annee_revenus}", money(avis.revenu_imposable, lang), UI["kpi_income_sub"][lang], False),
         (UI["k_tmi"][lang], pct(tmi, lang) if tmi is not None else "-", UI["kpi_tmi_sub"][lang], False),
         (UI["k_per"][lang], money(per_room, lang), UI["kpi_per_sub"][lang], False),
@@ -972,7 +1032,7 @@ with T_OVERVIEW:
         (UI["k_stock"][lang], pct(stock_share, lang) if top_stock else "-",
          top_stock[0] if top_stock else UI["no_stock"][lang], stock_share > N("single_stock_limit")),
         (UI["k_income_year"][lang], money(income["total"], lang), UI["k_income_year_sub"][lang], False),
-    ])
+    ], cols=4)
     st.caption(live_txt)
 
     st.markdown(f'<div class="section">{UI["top_topics"][lang]}</div>', unsafe_allow_html=True)
@@ -1058,7 +1118,7 @@ with T_NEWS:
     st.caption(UI["news_rule"][lang])
 
 # ---- 3. BRIEF ---------------------------------------------------------------
-with T_BRIEF:
+with T_NOTE:
     brief = None
     if ai_unlocked:
         if st.button(UI["brief_ai"][lang], type="primary"):
@@ -1509,6 +1569,284 @@ with T_SIM:
                         icon=":material/schedule:")
             st.caption(UI["give_kids_note"][lang].format(a=money(N("donation_child_allowance"), lang)))
         st.caption(UI["news_rule"][lang])
+
+# ---- BALANCE SHEET: everything the client owns and owes ------------------------
+with T_BILAN:
+    st.caption(UI["bil_intro"][lang])
+    kpi_cards([(UI["bil_gross"][lang], money(nw["gross"], lang), UI["bil_gross_sub"][lang], False),
+               (UI["bil_debts"][lang], money(nw["debts"], lang), UI["bil_debts_sub"][lang], False),
+               (UI["k_net"][lang], money(nw["net"], lang), UI["k_net_sub"][lang], False),
+               (UI["bil_re"][lang], pct(nw["re_share"], lang), UI["bil_re_sub"][lang], False)], cols=4)
+    cats = UI["bil_cat"][lang]
+    split = {"cash": cash, "invest": statement.grand_total - cash,
+             "main_home": sum(p.value for p in profile.real_estate if p.kind == "main_home"),
+             "other_re": sum(p.value for p in profile.real_estate if p.kind != "main_home")}
+    re_kinds, d_kinds = UI["re_kinds"][lang], UI["debt_kinds"][lang]
+    b1, _, b2 = st.columns([9, 1, 14])
+    with b1:
+        donut(split, list(cats), {k: {lang: v} for k, v in cats.items()}, nw["gross"], UI["bil_chart"][lang], lang,
+              center=UI["bil_gross"][lang])
+    with b2:
+        st.markdown(f'<div class="ctitle2">{UI["bil_props"][lang]}</div>', unsafe_allow_html=True)
+        if profile.real_estate:
+            st.dataframe(pd.DataFrame([{UI["c_name"][lang]: p.name, UI["c_kind"][lang]: re_kinds[p.kind],
+                                        UI["c_owner"][lang]: p.owner.split()[0], UI["c_value"][lang]: money(p.value, lang)}
+                                       for p in profile.real_estate]), hide_index=True, width="stretch",
+                         column_config={UI["c_value"][lang]: st.column_config.TextColumn(alignment="right")})
+        else:
+            st.caption(UI["bil_none_re"][lang])
+        st.markdown(f'<div class="ctitle2">{UI["bil_loans"][lang]}</div>', unsafe_allow_html=True)
+        if profile.debts:
+            st.dataframe(pd.DataFrame([{UI["c_name"][lang]: d.name, UI["c_remaining"][lang]: money(d.remaining, lang),
+                                        UI["c_monthly"][lang]: money(d.monthly, lang),
+                                        UI["c_end"][lang]: str(d.end_year or "–")} for d in profile.debts]),
+                         hide_index=True, width="stretch",
+                         column_config={k: st.column_config.TextColumn(alignment="right")
+                                        for k in (UI["c_remaining"][lang], UI["c_monthly"][lang], UI["c_end"][lang])})
+        else:
+            st.caption(UI["bil_none_debt"][lang])
+    with st.expander(UI["bil_edit"][lang], icon=":material/edit:"):
+        st.caption(UI["bil_edit_help"][lang])
+        with st.form(f"{cid}_bil_form", border=False):
+            inv_re = {v: k for k, v in re_kinds.items()}
+            re_df = pd.DataFrame([{"name": p.name, "kind": re_kinds[p.kind], "value": p.value, "owner": p.owner,
+                                   "via_sci": p.via_sci, "rent_year": p.rent_year} for p in profile.real_estate]
+                                 or [], columns=["name", "kind", "value", "owner", "via_sci", "rent_year"])
+            re_new = st.data_editor(re_df, num_rows="dynamic", width="stretch", key=f"{cid}_re_ed", column_config={
+                "name": st.column_config.TextColumn(UI["c_name"][lang], required=True),
+                "kind": st.column_config.SelectboxColumn(UI["c_kind"][lang], options=list(re_kinds.values()), required=True),
+                "value": st.column_config.NumberColumn(UI["c_value"][lang], min_value=0, step=1000, required=True),
+                "owner": st.column_config.TextColumn(UI["c_owner"][lang], default="Joint"),
+                "via_sci": st.column_config.CheckboxColumn(UI["c_sci"][lang], default=False),
+                "rent_year": st.column_config.NumberColumn(UI["c_rent"][lang], min_value=0, step=100)})
+            inv_d = {v: k for k, v in d_kinds.items()}
+            d_df = pd.DataFrame([{"name": d.name, "kind": d_kinds[d.kind], "remaining": d.remaining, "monthly": d.monthly,
+                                  "end_year": d.end_year, "rate": (d.rate or 0) * 100, "property": d.property, "owner": d.owner}
+                                 for d in profile.debts] or [],
+                                columns=["name", "kind", "remaining", "monthly", "end_year", "rate", "property", "owner"])
+            d_new = st.data_editor(d_df, num_rows="dynamic", width="stretch", key=f"{cid}_d_ed", column_config={
+                "name": st.column_config.TextColumn(UI["c_name"][lang], required=True),
+                "kind": st.column_config.SelectboxColumn(UI["c_kind"][lang], options=list(d_kinds.values()), required=True),
+                "remaining": st.column_config.NumberColumn(UI["c_remaining"][lang], min_value=0, step=1000, required=True),
+                "monthly": st.column_config.NumberColumn(UI["c_monthly"][lang], min_value=0, step=10),
+                "end_year": st.column_config.NumberColumn(UI["c_end"][lang], min_value=2000, max_value=2100, format="%d"),
+                "rate": st.column_config.NumberColumn(UI["c_rate"][lang], min_value=0.0, max_value=20.0, format="%.2f"),
+                "property": st.column_config.SelectboxColumn(UI["c_for"][lang], options=[p.name for p in profile.real_estate]),
+                "owner": st.column_config.TextColumn(UI["c_owner"][lang], default="Joint")})
+            if st.form_submit_button(UI["save"][lang], type="primary"):
+                def clean(v, default=None):
+                    return default if v is None or (isinstance(v, float) and pd.isna(v)) else v
+                props = [{"name": r["name"], "kind": inv_re.get(r["kind"], "other"), "value": float(clean(r["value"], 0)),
+                          "owner": clean(r["owner"], "Joint") or "Joint", "via_sci": bool(clean(r["via_sci"], False)),
+                          "rent_year": clean(r["rent_year"])} for r in re_new.to_dict("records") if clean(r["name"])]
+                loans = [{"name": r["name"], "kind": inv_d.get(r["kind"], "other"), "remaining": float(clean(r["remaining"], 0)),
+                          "monthly": float(clean(r["monthly"], 0)),
+                          "end_year": int(r["end_year"]) if clean(r["end_year"]) else None,
+                          "rate": float(clean(r["rate"], 0)) / 100 or None, "property": clean(r["property"]),
+                          "owner": clean(r["owner"], "Joint") or "Joint"} for r in d_new.to_dict("records") if clean(r["name"])]
+                st.session_state.clients[cid]["data"]["profile"]["real_estate"] = props
+                save_profile("debts", loans, "bilan")
+
+    # IFI
+    st.markdown(f'<div class="section">{UI["ifi_t"][lang]}</div>', unsafe_allow_html=True)
+    kpi_cards([(UI["ifi_net"][lang], money(ifi_r["net"], lang), UI["ifi_net_sub"][lang], False),
+               (UI["ifi_limit"][lang], money(N("ifi_threshold"), lang), UI["ifi_limit_sub"][lang], False),
+               (UI["ifi_tax"][lang], money(ifi_r["tax"], lang),
+                UI["ifi_tax_sub_due" if ifi_r["due"] else "ifi_tax_sub_no"][lang], ifi_r["due"])], cols=3)
+    st.caption(UI["ifi_note"][lang])
+
+    # Budget
+    st.markdown(f'<div class="section">{UI["bud_t"][lang]}</div>', unsafe_allow_html=True)
+    with st.form(f"{cid}_bud_form", border=False):
+        f1, f2, f3 = st.columns([2, 2, 1], vertical_alignment="bottom")
+        inc = f1.number_input(UI["bud_income"][lang], 0, 1_000_000, int(profile.budget.income_month) if profile.budget else 0,
+                              100, help=UI["bud_income_help"][lang])
+        spd = f2.number_input(UI["bud_spend"][lang], 0, 1_000_000, int(profile.budget.spending_month) if profile.budget else 0, 100)
+        if f3.form_submit_button(UI["save"][lang], width="stretch"):
+            save_profile("budget", {"income_month": inc, "spending_month": spd} if inc else None, "bilan")
+    if not bud:
+        st.caption(UI["bud_none"][lang])
+    else:
+        kpi_cards([(UI["bud_loans"][lang], money(bud["loans"], lang), UI["per_month"][lang], False),
+                   (UI["bud_save"][lang], money(bud["saving"], lang),
+                    UI["bud_save_sub"][lang].format(r=pct(max(bud["saving_rate"], 0), lang)), bud["saving"] < 0),
+                   (UI["bud_ratio"][lang], pct(bud["ratio"], lang), UI["bud_ratio_sub"][lang], not bud["ratio_ok"]),
+                   (UI["bud_cushion"][lang], f'{emerg["months"]:.1f}'.replace(".", "," if lang != "en" else ".") + " " +
+                    UI["months_unit"][lang], UI["bud_cushion_sub"][lang].format(t=N("emergency_months")), not emerg["ok"])],
+                  cols=4)
+        st.caption(UI["bud_note"][lang])
+
+# ---- INVESTOR PROFILE (MiFID II) ---------------------------------------------
+with T_PRO:
+    st.caption(UI["pro_intro"][lang])
+    p1, _, p2 = st.columns([11, 1, 10])
+    with p1:
+        with st.container(border=True):
+            st.markdown(f"**{UI['pro_form'][lang]}**")
+            with st.form(f"{cid}_risk_form", border=False):
+                old = profile.risk.model_dump() if profile.risk else {}
+                answers = {}
+                for k, q in suit.QUESTIONS.items():
+                    opts = q["a"][lang]
+                    answers[k] = st.radio(q["q"][lang], range(len(opts)), index=old.get(k, 0),
+                                          format_func=lambda i, o=opts: o[i], key=f"{cid}_q_{k}_{lang}")
+                if st.form_submit_button(UI["pro_save"][lang], type="primary"):
+                    from datetime import date as _d
+                    save_profile("risk", {**answers, "date": _d.today().isoformat()}, "profile")
+    with p2:
+        if not risk_p:
+            st.info(UI["pro_none"][lang])
+        else:
+            lvl = risk_p["level"]
+            segs = "".join(f'<div class="seg{" on" if i <= lvl else ""}"><span>{suit.PROFILES[i][lang]}</span></div>'
+                           for i in range(1, 6))
+            st.markdown(f'''<div class="probox"><div class="l">{UI["pro_result"][lang]}</div>
+<div class="v">{suit.PROFILES[lvl][lang]}</div><div class="s">{UI["pro_max"][lang].format(m=risk_p["max_sri"])} ·
+{UI["pro_date"][lang].format(d=date_txt(profile.risk.date, lang)) if profile.risk.date else ""}</div>
+<div class="segs">{segs}</div></div>''', unsafe_allow_html=True)
+            if risk_p["limited_by"]:
+                st.caption(UI["pro_limited"][lang].format(b=suit.PROFILES[risk_p["base"]][lang],
+                                                          w=", ".join(UI["pro_caps"][lang][k] for k in risk_p["limited_by"])))
+            st.markdown(f'<div class="section">{UI["ade_t"][lang]}</div>', unsafe_allow_html=True)
+            dec = "," if lang != "en" else "."
+            kpi_cards([(UI["ade_avg"][lang], f'{ade["avg"]:.1f}'.replace(".", dec), UI["ade_avg_sub"][lang], False),
+                       (UI["ade_max"][lang], str(risk_p["max_sri"]), UI["pro_result"][lang].lower(), False)], cols=2)
+            kpi_cards([(UI["ade_above"][lang], pct(ade["above_share"], lang), UI["ade_above_sub"][lang], ade["above_share"] > 0.25),
+                       (UI["ade_status"][lang], UI["ade_ok" if ade["fits"] else "ade_ko"][lang], UI["ade_ok_sub"][lang],
+                        not ade["fits"])], cols=2)
+            from engine.report_suitability import suitability_pdf
+            st.download_button(UI["rep_btn"][lang], suitability_pdf(
+                {"title": title, "client_no": str(no_of(cid)), "lang": lang, "people": [p.name for p in people],
+                 "answers": profile.risk.model_dump(), "profile": risk_p, "adequacy": ade, "net": nw["net"],
+                 "financial": statement.grand_total, "income": bud["income"] if bud else None,
+                 "flags": [(f.title, f.talking_point) for f in flags[:4]], "fees": fee_r}),
+                f"rapport_adequation_{cid}.pdf", "application/pdf", icon=":material/download:", width="stretch")
+            st.caption(UI["rep_help"][lang])
+    if ade:
+        st.markdown(f'<div class="section">{UI["ade_lines"][lang]}</div>', unsafe_allow_html=True)
+        st.dataframe(pd.DataFrame([{UI["col_position"][lang]: r["name"], UI["col_value"][lang]: money(r["value"], lang),
+                                    "%": pct(r["weight"], lang), UI["c_risk"][lang]: r["sri"],
+                                    UI["c_fit"][lang]: UI["fit_yes" if r["ok"] else "fit_no"][lang]}
+                                   for r in sorted(ade["rows"], key=lambda r: -r["value"])]),
+                     hide_index=True, width="stretch",
+                     column_config={UI["col_value"][lang]: st.column_config.TextColumn(alignment="right"),
+                                    "%": st.column_config.TextColumn(alignment="right"),
+                                    UI["c_risk"][lang]: st.column_config.ProgressColumn(min_value=0, max_value=7, format="%d")})
+        st.caption(UI["ade_rule"][lang])
+
+# ---- FEES (end of the Portfolio tab) -----------------------------------------
+with T_PORTFOLIO:
+    st.markdown(f'<div class="section">{UI["fee_t"][lang]}</div>', unsafe_allow_html=True)
+    kpi_cards([(UI["fee_year"][lang], money(fee_r["per_year"], lang), UI["fee_year_sub"][lang], False),
+               (UI["fee_avg"][lang], rate_txt(fee_r["avg"], lang), UI["fee_avg_sub"][lang], False),
+               (UI["fee_10y"][lang], money(fee_r["cost_10y"], lang), UI["fee_10y_sub"][lang], False)], cols=3)
+    if fee_r["rows"]:
+        st.dataframe(pd.DataFrame([{UI["col_position"][lang]: r["name"], UI["col_account"][lang]: ACCOUNT_LABELS[r["account"]][lang],
+                                    UI["c_fund_fee"][lang]: rate_txt(r["fund"], lang) if r["fund"] else "–",
+                                    UI["c_contract_fee"][lang]: rate_txt(r["contract"], lang) if r["contract"] else "–",
+                                    UI["c_year_cost"][lang]: money(r["year"], lang)} for r in fee_r["rows"]]),
+                     hide_index=True, width="stretch",
+                     column_config={k: st.column_config.TextColumn(alignment="right")
+                                    for k in (UI["c_fund_fee"][lang], UI["c_contract_fee"][lang], UI["c_year_cost"][lang])})
+    st.caption(UI["fee_note"][lang])
+
+# ---- RETIREMENT (end of the Simulations tab) ---------------------------------
+with T_SIM:
+    with st.container(border=True):
+        st.markdown(f"#### {UI['ret_t'][lang]}")
+        st.caption(UI["ret_help"][lang])
+        oldest = max(people, key=lambda p: p.age)
+        r1, r2, r3, r4 = st.columns(4)
+        ret_age = r1.number_input(UI["ret_age"][lang], 50, 75, max(profile.retirement_age or 64, 50), 1, key=f"{cid}_rage")
+        pension = r2.number_input(UI["ret_pension"][lang], 0, 100_000, int(profile.pension_month or 0), 100,
+                                  key=f"{cid}_pens", help=UI["ret_pension_help"][lang])
+        target = r3.number_input(UI["ret_target"][lang], 0, 200_000, int(profile.target_month or 0), 100, key=f"{cid}_targ")
+        save_m = r4.number_input(UI["ret_save"][lang], -100_000, 100_000, int(max(bud["saving"], 0)) if bud else 0, 100,
+                                 key=f"{cid}_rsave")
+        lvl = risk_p["level"] if risk_p else 3
+        rp = retirement.project(oldest.age, ret_age, statement.grand_total, save_m * 12, pension, target, lvl)
+        kpi_cards([(UI["ret_capital"][lang], money(rp["at_retirement"], lang), UI["ret_capital_sub"][lang], False),
+                   (UI["ret_gap"][lang], money(rp["gap_year"] / 12, lang), UI["ret_gap_sub"][lang], False),
+                   (UI["ret_from_cap"][lang], money(rp["monthly_from_capital"], lang), UI["ret_from_cap_sub"][lang],
+                    rp["monthly_from_capital"] < rp["gap_year"] / 12),
+                   (UI["ret_lasts"][lang], UI["ret_lasts_ok"][lang] if rp["ok"] else UI["ret_lasts_age"][lang].format(a=rp["runs_out"]),
+                    oldest.name.split()[0], not rp["ok"])], cols=4)
+        dfr = pd.DataFrame(rp["path"])
+        area = alt.Chart(dfr).mark_area(color="#3d4fb8", opacity=0.18, line={"color": "#3d4fb8", "strokeWidth": 2}).encode(
+            x=alt.X("age:Q", title=UI["ret_age_axis"][lang], scale=alt.Scale(domain=[oldest.age, retirement.LAST_AGE], nice=False),
+                    axis=alt.Axis(grid=False, tickMinStep=5)),
+            y=alt.Y("capital:Q", title=UI["ret_chart_y"][lang], axis=alt.Axis(format="~s")),
+            tooltip=[alt.Tooltip("age:Q", title=UI["ret_age_axis"][lang]), alt.Tooltip("capital:Q", format=",.0f", title="€")])
+        rule = alt.Chart(pd.DataFrame([{"age": ret_age}])).mark_rule(color="#6b736f", strokeDash=[4, 4]).encode(x="age:Q")
+        st.altair_chart((area + rule).properties(height=240).configure(background="transparent").configure_view(stroke=None),
+                        width="stretch")
+        st.caption(UI["ret_note"][lang].format(p=suit.PROFILES[lvl][lang], r=rate_txt(N("projection_returns")[lvl], lang)))
+
+# ---- INHERITANCE MAP ---------------------------------------------------------
+with T_ESTATE:
+    st.caption(UI["est_intro"][lang])
+    e1, e2 = st.columns(2)
+    who = e1.radio(UI["est_who"][lang], range(len(people)), format_func=lambda i: people[i].name, horizontal=True,
+                   key=f"{cid}_est_who")
+    option = "quarter"
+    if profile.union == "marriage" and children and len(people) > 1:
+        o = UI["est_opts"][lang]
+        option = e2.radio(UI["est_option"][lang], list(o), format_func=lambda k: o[k], horizontal=True,
+                          key=f"{cid}_est_opt{lang}", help=UI["est_opt_help"][lang])
+    es = est.simulate(client, who, option)
+    if es["partner_unprotected"]:
+        st.warning(UI["est_unprotected"][lang], icon=":material/warning:")
+    if not es["covered"]:
+        st.info(UI["est_not_covered"][lang])
+    else:
+        kpi_cards([(UI["est_estate"][lang], money(es["estate"], lang), UI["est_estate_sub"][lang], False),
+                   (UI["est_av"][lang], money(es["av"], lang), UI["est_av_sub"][lang], False),
+                   (UI["est_tax"][lang], money(es["total_tax"], lang),
+                    UI["est_tax_sub"][lang].format(r=pct(es["tax_rate"], lang)), False)], cols=3)
+        roles = UI["est_roles"][lang]
+        st.dataframe(pd.DataFrame([{
+            UI["c_heir"][lang]: (UI["est_child"][lang].format(n=h["who"]) if h["role"] == "child"
+                                 else f'{h["who"]} ({roles.get(h["role"], "")})'),
+            UI["c_from_estate"][lang]: money(h["estate"], lang), UI["c_from_av"][lang]: money(h["av"], lang),
+            UI["c_tax"][lang]: money(h["tax"], lang)} for h in es["heirs"]]), hide_index=True, width="stretch",
+            column_config={k: st.column_config.TextColumn(alignment="right")
+                           for k in (UI["c_from_estate"][lang], UI["c_from_av"][lang], UI["c_tax"][lang])})
+        res = N("reserve_children").get(min(children, 3), 0) if children else 0
+        st.caption(UI["est_note"][lang].format(r=pct(res, lang)) + (" " + UI["est_av_note"][lang] if es["av"] else ""))
+    st.markdown(f'<div class="section">{UI["est_ideas_t"][lang]}</div>', unsafe_allow_html=True)
+    ideas = UI["est_ideas"][lang]
+    keep = [profile.union == "marriage", True, bool(children), profile.union != "marriage"]
+    st.markdown("\n".join(f"- {x}" for x, k in zip(ideas, keep) if k))
+    st.caption(UI["news_rule"][lang])
+
+# ---- FOLLOW-UP (second part of the Brief tab) --------------------------------
+with T_FOLLOW:
+    st.caption(UI["fu_help"][lang])
+    items = followup.reminders(client, lang=lang)
+    kinds = UI["fu_kinds"][lang]
+    st.dataframe(pd.DataFrame([{UI["c_date"][lang]: date_txt(i["date"].isoformat(), lang), UI["c_what"][lang]: i["text"],
+                                UI["c_type"][lang]: kinds[i["kind"]]} for i in items]), hide_index=True, width="stretch")
+    fa, fb = st.columns([3, 2], gap="large")
+    with fa:
+        with st.form(f"{cid}_task_form", border=True, clear_on_submit=True):
+            st.markdown(f"**{UI['fu_add'][lang]}**")
+            t1, t2 = st.columns([2, 1])
+            task = t1.text_input(UI["fu_task"][lang])
+            from datetime import date as _d, timedelta as _td
+            due = t2.date_input(UI["fu_due"][lang], _d.today() + _td(days=7), format="DD/MM/YYYY")
+            if st.form_submit_button(UI["save"][lang], type="primary") and task:
+                save_profile("actions", [a.model_dump() for a in profile.actions] + [{"text": task, "due": due.isoformat()}], "follow")
+        if profile.actions:
+            with st.expander(UI["fu_done_t"][lang]):
+                for i, a in enumerate(profile.actions):
+                    done = st.checkbox(f'{date_txt(a.due, lang)} · {a.text}', a.done, key=f"{cid}_task_{i}")
+                    if done != a.done:
+                        acts = [x.model_dump() for x in profile.actions]
+                        acts[i]["done"] = done
+                        save_profile("actions", acts, "follow")
+    with fb:
+        st.download_button(UI["fu_ics"][lang], followup.to_ics([i for i in items if i["kind"] != "done"], title),
+                           f"rappels_{cid}.ics", "text/calendar", icon=":material/calendar_month:", width="stretch")
 
 # ---- UPDATE THE DOCUMENTS OF THIS CLIENT ------------------------------------
 with T_UPDATE:
