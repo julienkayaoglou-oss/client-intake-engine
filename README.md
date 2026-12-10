@@ -4,7 +4,9 @@ A wealth manager gets a new client. The client sends their **French tax notice**
 and their **bank statement**. This tool reads both, checks the numbers, finds the topics to
 discuss, and writes a **one-page first meeting brief** for the advisor.
 
-**Live demo:** https://client-intake-engine.streamlit.app/ (fictional sample client, AI switched off, no cost)
+**Live demo:** https://client-intake-engine.streamlit.app/
+3 fictional clients, client overview with charts, advisor flags with sources, a one-page brief you can
+download as PDF. The AI is switched off on the public demo, so it costs nothing.
 
 All data in this project is **fictional**.
 
@@ -18,7 +20,7 @@ All data in this project is **fictional**.
 | 2. Extract | Find the numbers and fill a fixed form | **AI** (Claude) | `engine/extractor.py`, `engine/schema.py` |
 | 3. Check | Redo the document's math to catch AI mistakes | Python | `engine/validator.py` |
 | 4. Flag | Fixed rules find the topics for the advisor | Python, **no AI** | `engine/rules.py` |
-| 5. Write | Turn facts and flags into a one-page brief | **AI** (Claude) | `engine/brief.py` |
+| 5. Write | Turn facts and flags into a one-page brief (download as PDF) | **AI** (Claude) | `engine/brief.py`, `engine/report.py` |
 
 The client form (age, nationality, country of work, children) is filled by the advisor in the
 dashboard, because these facts are not on the documents.
@@ -82,7 +84,16 @@ pytest
 ```
 Each test checks one rule. If someone breaks a rule by mistake, a test turns red.
 
-## Make the sample documents again
+## The 3 sample clients (all fictional)
+
+| Client | Story | Flags that fire |
+|---|---|---|
+| Hélène & Thomas Mercier | Couple near Luxembourg, Thomas works in Luxembourg, Hélène is French-American | PER, concentration, international (LU, US), investment tax, cash, open a PEA |
+| Bernard & Monique Durand | Retired couple (72, 70), €1.5M, sold shares in 2025, Monique is also Belgian | High income surcharge, concentration (LVMH 20%), international (BE), investment tax, assurance-vie after 70 |
+| Léa Martin | 29, single, lives near Geneva, works in Switzerland, mostly cash | PER, international (CH), cash, open a PEA |
+
+Each client folder in `sample_data/clients/` has the tax notice PDF, the statement PDF, the correct
+extraction (`client.json`) and an example brief (`brief.md`). Make the documents again with:
 ```
 python sample_data/make_samples.py
 ```

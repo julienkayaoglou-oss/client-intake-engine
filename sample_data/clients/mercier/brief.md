@@ -22,7 +22,7 @@
 
 **Too much in one company (high).** TotalEnergies is 13.7% of all assets, above our 10% limit. Discuss reducing it step by step and the tax cost of selling.
 
-**Investment income at 31.4% (medium).** €8,600 of dividends, interest and gains were taxed at the flat tax, about €2,700. Ask which account produces this income.
+**Investment income at 31.4% (medium).** €8,600 of dividends, interest and gains were declared; at today's 31.4% flat tax that is about €2,700 a year. Ask which account produces this income.
 
 **High cash balance (medium).** €45,050 in cash and savings accounts (11.9%). Ask what the cash is for.
 

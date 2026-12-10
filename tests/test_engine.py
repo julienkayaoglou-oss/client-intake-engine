@@ -10,7 +10,16 @@ from engine.rules import marginal_rate, run_rules
 from engine.schema import ClientFile
 from engine.validator import run_checks
 
-SAMPLE = json.loads((Path(__file__).parent.parent / "sample_data" / "sample_client.json").read_text())
+CLIENTS = Path(__file__).parent.parent / "sample_data" / "clients"
+
+
+def load(cid):
+    d = json.loads((CLIENTS / cid / "client.json").read_text())
+    d.pop("label")
+    return d
+
+
+SAMPLE = load("mercier")
 
 
 def client(**changes) -> ClientFile:
@@ -71,3 +80,18 @@ def test_unknown_country_is_marked_for_manual_check():
     c = client(profile__people__1__nationalities=["FR", "CH"])
     intl = [f for f in run_rules(c) if f.rule_id == "international"][0]
     assert "not researched yet" in intl.talking_point
+
+
+def test_durand_flags():
+    c = ClientFile(**load("durand"))
+    assert flag_ids(c) == {"high_income", "concentration", "international", "wrappers", "assurance_vie_70"}
+    assert "per" not in flag_ids(c)  # both are 70+, PER payments no longer deductible
+
+
+def test_martin_flags():
+    assert flag_ids(ClientFile(**load("martin"))) == {"per", "international", "cash", "open_pea"}
+
+
+def test_all_samples_pass_checks():
+    for cid in ("mercier", "durand", "martin"):
+        assert all(ch.passed for ch in run_checks(ClientFile(**load(cid))))

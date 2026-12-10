@@ -103,8 +103,8 @@ def rule_wrappers(c: ClientFile) -> Optional[Flag]:
     tax = income * N("pfu_rate")
     return Flag(
         "wrappers", "Investment income taxed at 31.4%", "medium",
-        f"€{income:,.0f} of dividends, interest and gains declared, about €{tax:,.0f} of flat tax "
-        f"at {N('pfu_rate'):.1%}.",
+        f"€{income:,.0f} of dividends, interest and gains declared. At today's flat tax rate "
+        f"({N('pfu_rate'):.1%}), the same income would cost about €{tax:,.0f} of tax.",
         f"In a PEA (after {N('pea_years_for_tax_benefit')} years) only social charges apply. "
         f"In assurance-vie, social charges stay at {N('assurance_vie_social_rate'):.1%} and are paid only "
         f"when money is taken out. Ask which account produces this income.",
@@ -249,16 +249,18 @@ def rule_international(c: ClientFile) -> Optional[Flag]:
         info = COUNTRIES.get(code)
         header = f"**{info['name'] if info else code}** ({'; '.join(why)})"
         if info and info["status"] == "ready":
-            points = " ".join(pt["text"] for pt in info["points"])
+            points = "".join(f"\n- {pt['text']}" for pt in info["points"])
             asks = " / ".join(info["questions"])
-            lines.append(f"{header}: {points} Ask: {asks}")
+            lines.append(f"{header}:{points}\n- *Ask:* {asks}")
             urls += [pt["url"] for pt in info["points"] if pt["url"]]
         else:
-            lines.append(f"{header}: not researched yet in our country table. Check the rules for this country manually.")
+            lines.append(f"{header}: not researched yet in our country table. "
+                         "Check the rules for this country manually.")
+    names = [COUNTRIES[c]["name"] if c in COUNTRIES else c for c in links]
     return Flag(
         "international", "International client", "high",
-        "Links to other countries: " + ", ".join(links) + ".",
-        "\n".join(lines),
+        "Links to other countries: " + ", ".join(names) + ".",
+        "\n\n".join(lines),
         sorted(set(urls)),
     )
 

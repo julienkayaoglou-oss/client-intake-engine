@@ -1,13 +1,13 @@
 """
-Creates the FAKE sample client: two PDFs + the "correct answers" in JSON.
+Creates the 3 FAKE sample clients. For each client: a tax notice PDF, a bank statement PDF,
+and the "correct answers" in client.json (what the AI should extract).
 
-Client: Hélène and Thomas Mercier (fictional), living in Thionville, France.
-- Thomas works in Luxembourg (cross-border worker).
-- Hélène is French and American (dual nationality).
-- 2 children.
+  1. mercier  - Couple near Luxembourg. Thomas works in Luxembourg, Hélène is French-American.
+  2. durand   - Retired couple in Neuilly (72 and 70). Large wealth, sold shares in 2025.
+  3. martin   - Léa, 29, single, lives near Geneva and works in Switzerland.
 
-All names, numbers and the bank are invented. Numbers are simplified for a demo:
-they are consistent with each other, but this is not an exact French tax calculation.
+All names, numbers and banks are invented. Numbers are simplified for a demo:
+they are consistent with each other, but they are not exact French tax calculations.
 
 Run:  python sample_data/make_samples.py
 """
@@ -17,172 +17,221 @@ from pathlib import Path
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-HERE = Path(__file__).parent
+OUT = Path(__file__).parent / "clients"
 
 
+def acc(name, type_, owner, total, cash=0, opened=None, positions=()):
+    return {"account_name": name, "account_type": type_, "owner": owner, "opening_date": opened,
+            "total_value": total, "cash_value": cash, "positions": list(positions)}
+
+
+def pos(name, cls, value, cost=None, isin=None):
+    return {"name": name, "isin": isin, "asset_class": cls, "market_value": value, "cost_basis": cost}
+
+
+def avis(**kw):
+    base = dict(salaires=None, revenus_source_etrangere=None, pays_revenus_etrangers=None,
+                pensions_retraites=None, revenus_capitaux_mobiliers=None, plus_values_mobilieres=None,
+                revenus_fonciers=None, charges_deductibles=None, plafond_per_declarant2=None)
+    base.update(kw)
+    return base
+
+
+CLIENTS = {
+    # -----------------------------------------------------------------------
+    "mercier": {
+        "label": "Hélène & Thomas Mercier: cross-border couple (Luxembourg, USA)",
+        "address": "12 rue des Exemples, 57100 Thionville",
+        "profile": {"people": [
+            {"name": "Thomas Mercier", "age": 52, "nationalities": ["FR"],
+             "country_of_residence": "FR", "country_of_work": "LU"},
+            {"name": "Hélène Mercier", "age": 49, "nationalities": ["FR", "US"],
+             "country_of_residence": "FR", "country_of_work": "FR"}], "children": 2},
+        "avis": avis(
+            declarants="MERCIER Thomas et MERCIER Hélène", annee_revenus=2025, situation_famille="marie_pacse",
+            nombre_parts=3.0, salaires=62000, revenus_source_etrangere=98000, pays_revenus_etrangers="LU",
+            revenus_capitaux_mobiliers=5400, plus_values_mobilieres=3200, revenu_brut_global=144000,
+            charges_deductibles=4000, revenu_imposable=140000, revenu_fiscal_reference=152600,
+            impot_net=10631, prelevements_sociaux=1479, plafond_per_declarant1=9800,
+            plafond_per_declarant2=14200),
+        "statement": {"bank_name": "Banque Exemple (fictional)", "client_names": "M. et Mme Thomas et Hélène MERCIER",
+                      "statement_date": "2026-11-30", "grand_total": 378950, "accounts": [
+            acc("Compte courant joint", "compte_courant", "Joint", 18500, 18500),
+            acc("Livret A", "livret", "Hélène Mercier", 22950, 22950),
+            acc("Compte-titres joint", "compte_titres", "Joint", 181500, 3600, "2016-05-02", [
+                pos("TotalEnergies SE", "equity", 52000, 38000, "FR0000120271"),
+                pos("Air Liquide", "equity", 21400, 15900, "FR0000120073"),
+                pos("ETF MSCI World (fictional fund)", "fund", 96300, 71000),
+                pos("Kering", "equity", 8200, 19500, "FR0000121485")]),
+            acc("Assurance-vie Horizon", "assurance_vie", "Hélène Mercier", 125000, 0, "2014-03-12", [
+                pos("Fonds euros", "fonds_euros", 85000), pos("UC Actions Monde (fictional fund)", "fund", 40000)]),
+            acc("PER Individuel", "per", "Hélène Mercier", 31000, 0, "2023-01-10", [
+                pos("Gestion pilotée Équilibre (fictional)", "fund", 31000)])]},
+    },
+    # -----------------------------------------------------------------------
+    "durand": {
+        "label": "Bernard & Monique Durand: retired couple, large wealth (Belgium link)",
+        "address": "8 avenue des Exemples, 92200 Neuilly-sur-Seine",
+        "profile": {"people": [
+            {"name": "Bernard Durand", "age": 72, "nationalities": ["FR"],
+             "country_of_residence": "FR", "country_of_work": None},
+            {"name": "Monique Durand", "age": 70, "nationalities": ["FR", "BE"],
+             "country_of_residence": "FR", "country_of_work": None}], "children": 3},
+        "avis": avis(
+            declarants="DURAND Bernard et DURAND Monique", annee_revenus=2025, situation_famille="marie_pacse",
+            nombre_parts=2.0, pensions_retraites=96000, revenus_capitaux_mobiliers=48000,
+            plus_values_mobilieres=420000, revenus_fonciers=38000, revenu_brut_global=129561,
+            charges_deductibles=0, revenu_imposable=129561, revenu_fiscal_reference=597561,
+            impot_net=87907, prelevements_sociaux=87032, plafond_per_declarant1=4637,
+            plafond_per_declarant2=4637),
+        "statement": {"bank_name": "Banque Exemple Privée (fictional)", "client_names": "M. et Mme Bernard et Monique DURAND",
+                      "statement_date": "2026-11-30", "grand_total": 1533950, "accounts": [
+            acc("Compte courant joint", "compte_courant", "Joint", 64000, 64000),
+            acc("Livret A", "livret", "Monique Durand", 22950, 22950),
+            acc("LDDS", "livret", "Bernard Durand", 12000, 12000),
+            acc("Compte-titres joint", "compte_titres", "Joint", 595000, 40000, "1995-09-15", [
+                pos("LVMH", "equity", 310000, 120000, "FR0000121014"),
+                pos("Sanofi", "equity", 95000, 80000, "FR0000120578"),
+                pos("Fonds obligataire euro (fictional fund)", "bond", 150000, 148000)]),
+            acc("Assurance-vie Patrimoine", "assurance_vie", "Bernard Durand", 700000, 0, "1998-06-01", [
+                pos("Fonds euros", "fonds_euros", 520000), pos("UC Europe (fictional fund)", "fund", 180000)]),
+            acc("PEA", "pea", "Monique Durand", 140000, 0, "2005-02-10", [
+                pos("ETF Europe (fictional fund)", "fund", 140000, 90000)])]},
+    },
+    # -----------------------------------------------------------------------
+    "martin": {
+        "label": "Léa Martin: young professional working in Geneva (Switzerland)",
+        "address": "3 rue des Exemples, 74100 Annemasse",
+        "profile": {"people": [
+            {"name": "Léa Martin", "age": 29, "nationalities": ["FR"],
+             "country_of_residence": "FR", "country_of_work": "CH"}], "children": 0},
+        "avis": avis(
+            declarants="MARTIN Léa", annee_revenus=2025, situation_famille="celibataire", nombre_parts=1.0,
+            revenus_source_etrangere=84000, pays_revenus_etrangers="CH", revenus_capitaux_mobiliers=300,
+            revenu_brut_global=75600, charges_deductibles=0, revenu_imposable=75600,
+            revenu_fiscal_reference=75900, impot_net=3214, prelevements_sociaux=52,
+            plafond_per_declarant1=7560),
+        "statement": {"bank_name": "Banque Exemple (fictional)", "client_names": "Mme Léa MARTIN",
+                      "statement_date": "2026-11-30", "grand_total": 53750, "accounts": [
+            acc("Compte courant", "compte_courant", "Léa Martin", 9800, 9800),
+            acc("Livret A", "livret", "Léa Martin", 22950, 22950),
+            acc("LDDS", "livret", "Léa Martin", 12000, 12000),
+            acc("Compte-titres", "compte_titres", "Léa Martin", 9000, 500, "2024-09-01", [
+                pos("ETF MSCI World (fictional fund)", "fund", 8500, 7600)])]},
+    },
+}
+
+
+# ---------------------------------------------------------------------------
+# PDF writing
+# ---------------------------------------------------------------------------
 def eur(x: float) -> str:
-    """French money format: 140 000 €"""
     return f"{x:,.0f}".replace(",", " ") + " €"
 
 
-# ---------------------------------------------------------------------------
-# The correct answers (what the AI should extract)
-# ---------------------------------------------------------------------------
-AVIS = {
-    "declarants": "MERCIER Thomas et MERCIER Hélène",
-    "annee_revenus": 2025,
-    "situation_famille": "marie_pacse",
-    "nombre_parts": 3.0,
-    "salaires": 62000,
-    "revenus_source_etrangere": 98000,
-    "pays_revenus_etrangers": "LU",
-    "revenus_capitaux_mobiliers": 5400,
-    "plus_values_mobilieres": 3200,
-    "revenus_fonciers": None,
-    "revenu_brut_global": 144000,
-    "charges_deductibles": 4000,
-    "revenu_imposable": 140000,
-    "revenu_fiscal_reference": 152600,
-    "impot_net": 10631,
-    "prelevements_sociaux": 1479,
-    "plafond_per_declarant1": 9800,
-    "plafond_per_declarant2": 14200,
-}
+class Page:
+    def __init__(self, path):
+        self.c = canvas.Canvas(str(path), pagesize=A4)
+        self.y = 800
 
-STATEMENT = {
-    "bank_name": "Banque Exemple (fictional)",
-    "client_names": "M. et Mme Thomas et Hélène MERCIER",
-    "statement_date": "2026-11-30",
-    "accounts": [
-        {"account_name": "Compte courant joint", "account_type": "compte_courant", "owner": "Joint",
-         "opening_date": None, "total_value": 18500, "cash_value": 18500, "positions": []},
-        {"account_name": "Livret A", "account_type": "livret", "owner": "Hélène Mercier",
-         "opening_date": None, "total_value": 22950, "cash_value": 22950, "positions": []},
-        {"account_name": "Compte-titres joint", "account_type": "compte_titres", "owner": "Joint",
-         "opening_date": "2016-05-02", "total_value": 181500, "cash_value": 3600, "positions": [
-             {"name": "TotalEnergies SE", "isin": "FR0000120271", "asset_class": "equity",
-              "market_value": 52000, "cost_basis": 38000},
-             {"name": "Air Liquide", "isin": "FR0000120073", "asset_class": "equity",
-              "market_value": 21400, "cost_basis": 15900},
-             {"name": "ETF MSCI World (fictional fund)", "isin": None, "asset_class": "fund",
-              "market_value": 96300, "cost_basis": 71000},
-             {"name": "Kering", "isin": "FR0000121485", "asset_class": "equity",
-              "market_value": 8200, "cost_basis": 19500},
-         ]},
-        {"account_name": "Assurance-vie Horizon", "account_type": "assurance_vie", "owner": "Hélène Mercier",
-         "opening_date": "2014-03-12", "total_value": 125000, "cash_value": 0, "positions": [
-             {"name": "Fonds euros", "isin": None, "asset_class": "fonds_euros",
-              "market_value": 85000, "cost_basis": None},
-             {"name": "UC Actions Monde (fictional fund)", "isin": None, "asset_class": "fund",
-              "market_value": 40000, "cost_basis": None},
-         ]},
-        {"account_name": "PER Individuel", "account_type": "per", "owner": "Hélène Mercier",
-         "opening_date": "2023-01-10", "total_value": 31000, "cash_value": 0, "positions": [
-             {"name": "Gestion pilotée Équilibre (fictional)", "isin": None, "asset_class": "fund",
-              "market_value": 31000, "cost_basis": None},
-         ]},
-    ],
-    "grand_total": 378950,
-}
+    def title(self, text, size=14):
+        self.c.setFont("Helvetica-Bold", size)
+        self.c.drawString(50, self.y, text)
+        self.y -= 22
 
-PROFILE = {
-    "people": [
-        {"name": "Thomas Mercier", "age": 52, "nationalities": ["FR"],
-         "country_of_residence": "FR", "country_of_work": "LU"},
-        {"name": "Hélène Mercier", "age": 49, "nationalities": ["FR", "US"],
-         "country_of_residence": "FR", "country_of_work": "FR"},
-    ],
-    "children": 2,
-}
+    def row(self, label, value=None, bold=False):
+        self.c.setFont("Helvetica-Bold" if bold else "Helvetica", 10)
+        self.c.drawString(50, self.y, label)
+        if value is not None:
+            self.c.drawRightString(540, self.y, value)
+        self.y -= 16
+
+    def gap(self, n=10):
+        self.y -= n
+
+    def save(self):
+        self.c.setFont("Helvetica-Bold", 9)
+        self.c.setFillGray(0.5)
+        self.c.drawString(50, 20, "SPECIMEN FICTIF - document inventé pour une démonstration, aucune valeur officielle")
+        self.c.save()
 
 
-# ---------------------------------------------------------------------------
-# PDF writing helpers
-# ---------------------------------------------------------------------------
-def line(c, y, label, value="", x_val=420, bold=False):
-    c.setFont("Helvetica-Bold" if bold else "Helvetica", 10)
-    c.drawString(50, y, label)
-    c.drawRightString(540, y, value) if value else None
-    return y - 16
+SITUATION = {"marie_pacse": "Marié(e)s / Pacsé(e)s", "celibataire": "Célibataire", "divorce": "Divorcé(e)", "veuf": "Veuf(ve)"}
+COUNTRY_FR = {"LU": "Luxembourg", "CH": "Suisse"}
 
 
-def specimen(c):
-    c.setFont("Helvetica-Bold", 9)
-    c.setFillGray(0.5)
-    c.drawString(50, 20, "SPECIMEN FICTIF - document inventé pour une démonstration, aucune valeur officielle")
-    c.setFillGray(0)
+def make_avis(client, path):
+    a = client["avis"]
+    p = Page(path)
+    p.title(f"AVIS D'IMPÔT {a['annee_revenus'] + 1} SUR LES REVENUS DE L'ANNÉE {a['annee_revenus']}")
+    p.row("Exemple de document - données fictives")
+    p.gap(14)
+    p.row("Déclarant(s) :", a["declarants"])
+    p.row("Adresse :", client["address"])
+    p.row("Situation de famille :", SITUATION[a["situation_famille"]])
+    p.row("Nombre de parts :", f"{a['nombre_parts']:.2f}".replace(".", ","))
+    p.gap()
+    p.row("DÉTAIL DES REVENUS", bold=True)
+    lines = [
+        ("salaires", "Salaires, traitements (déclarés en France)"),
+        ("revenus_source_etrangere", "Revenus de source étrangère ouvrant droit à crédit d'impôt"
+         + (f" ({COUNTRY_FR.get(a['pays_revenus_etrangers'], a['pays_revenus_etrangers'])})" if a["pays_revenus_etrangers"] else "")),
+        ("pensions_retraites", "Pensions, retraites, rentes"),
+        ("revenus_capitaux_mobiliers", "Revenus de capitaux mobiliers (soumis au PFU)"),
+        ("plus_values_mobilieres", "Plus-values de cession de valeurs mobilières"),
+        ("revenus_fonciers", "Revenus fonciers nets"),
+    ]
+    for key, label in lines:
+        if a.get(key):
+            p.row(label, eur(a[key]))
+    p.gap(6)
+    p.row("Revenu brut global", eur(a["revenu_brut_global"]))
+    p.row("Charges déductibles (dont versements PER)", eur(a["charges_deductibles"] or 0))
+    p.row("Revenu net imposable", eur(a["revenu_imposable"]), bold=True)
+    p.gap()
+    p.row("CALCUL DE L'IMPÔT", bold=True)
+    p.row("Impôt sur le revenu net", eur(a["impot_net"]))
+    p.row("Prélèvements sociaux", eur(a["prelevements_sociaux"]))
+    p.gap()
+    p.row("Revenu fiscal de référence", eur(a["revenu_fiscal_reference"]), bold=True)
+    p.gap(20)
+    p.row("PLAFOND ÉPARGNE RETRAITE (montant disponible pour les versements de 2026)", bold=True)
+    names = [x["name"].split()[0] for x in client["profile"]["people"]]
+    p.row(f"Déclarant 1 - {names[0]}", eur(a["plafond_per_declarant1"]))
+    if a.get("plafond_per_declarant2"):
+        p.row(f"Déclarant 2 - {names[1]}", eur(a["plafond_per_declarant2"]))
+    p.save()
 
 
-def make_avis(path: Path):
-    a = AVIS
-    c = canvas.Canvas(str(path), pagesize=A4)
-    y = 800
-    c.setFont("Helvetica-Bold", 14)
-    c.drawString(50, y, "AVIS D'IMPÔT 2026 SUR LES REVENUS DE L'ANNÉE 2025")
-    y -= 22
-    c.setFont("Helvetica", 10)
-    c.drawString(50, y, "Exemple de document - données fictives")
-    y -= 30
-    y = line(c, y, "Déclarant(s) :", a["declarants"])
-    y = line(c, y, "Adresse :", "12 rue des Exemples, 57100 Thionville")
-    y = line(c, y, "Situation de famille :", "Marié(e)s")
-    y = line(c, y, "Nombre de parts :", "3,00")
-    y -= 10
-    y = line(c, y, "DÉTAIL DES REVENUS", bold=True)
-    y = line(c, y, "Salaires, traitements (déclarés en France)", eur(a["salaires"]))
-    y = line(c, y, "Revenus de source étrangère ouvrant droit à crédit d'impôt (Luxembourg)",
-             eur(a["revenus_source_etrangere"]))
-    y = line(c, y, "Revenus de capitaux mobiliers (soumis au PFU)", eur(a["revenus_capitaux_mobiliers"]))
-    y = line(c, y, "Plus-values de cession de valeurs mobilières", eur(a["plus_values_mobilieres"]))
-    y -= 6
-    y = line(c, y, "Revenu brut global", eur(a["revenu_brut_global"]))
-    y = line(c, y, "Charges déductibles (dont versements PER)", eur(a["charges_deductibles"]))
-    y = line(c, y, "Revenu net imposable", eur(a["revenu_imposable"]), bold=True)
-    y -= 10
-    y = line(c, y, "CALCUL DE L'IMPÔT", bold=True)
-    y = line(c, y, "Impôt sur le revenu net", eur(a["impot_net"]))
-    y = line(c, y, "Prélèvements sociaux", eur(a["prelevements_sociaux"]))
-    y -= 10
-    y = line(c, y, "Revenu fiscal de référence", eur(a["revenu_fiscal_reference"]), bold=True)
-    y -= 20
-    y = line(c, y, "PLAFOND ÉPARGNE RETRAITE (montant disponible pour les versements de 2026)", bold=True)
-    y = line(c, y, "Déclarant 1 - Thomas", eur(a["plafond_per_declarant1"]))
-    y = line(c, y, "Déclarant 2 - Hélène", eur(a["plafond_per_declarant2"]))
-    specimen(c)
-    c.save()
-
-
-def make_statement(path: Path):
-    s = STATEMENT
-    c = canvas.Canvas(str(path), pagesize=A4)
-    y = 800
-    c.setFont("Helvetica-Bold", 14)
-    c.drawString(50, y, "BANQUE EXEMPLE - Relevé de patrimoine (fictif)")
-    y -= 20
-    c.setFont("Helvetica", 10)
-    c.drawString(50, y, f"Client : {s['client_names']}    Arrêté au : 30/11/2026")
-    y -= 30
-    for acc in s["accounts"]:
-        title = acc["account_name"] + f"  (titulaire : {acc['owner']}"
-        title += f", ouvert le {acc['opening_date']})" if acc["opening_date"] else ")"
-        y = line(c, y, title, eur(acc["total_value"]), bold=True)
-        for p in acc["positions"]:
-            label = "   " + p["name"] + (f"  [{p['isin']}]" if p["isin"] else "")
-            if p["cost_basis"]:
-                label += f"   prix de revient {eur(p['cost_basis'])}"
-            y = line(c, y, label, eur(p["market_value"]))
-        if acc["positions"] and acc["cash_value"]:
-            y = line(c, y, "   Liquidités du compte", eur(acc["cash_value"]))
-        y -= 8
-    y -= 10
-    y = line(c, y, "TOTAL DU PATRIMOINE", eur(s["grand_total"]), bold=True)
-    specimen(c)
-    c.save()
+def make_statement(client, path):
+    s = client["statement"]
+    p = Page(path)
+    p.title(f"{s['bank_name'].upper()} - Relevé de patrimoine")
+    p.row(f"Client : {s['client_names']}    Arrêté au : 30/11/2026")
+    p.gap(14)
+    for a in s["accounts"]:
+        title = a["account_name"] + f"  (titulaire : {a['owner']}"
+        title += f", ouvert le {a['opening_date']})" if a["opening_date"] else ")"
+        p.row(title, eur(a["total_value"]), bold=True)
+        for x in a["positions"]:
+            label = "   " + x["name"] + (f"  [{x['isin']}]" if x["isin"] else "")
+            if x["cost_basis"]:
+                label += f"   prix de revient {eur(x['cost_basis'])}"
+            p.row(label, eur(x["market_value"]))
+        if a["positions"] and a["cash_value"]:
+            p.row("   Liquidités du compte", eur(a["cash_value"]))
+        p.gap(8)
+    p.gap()
+    p.row("TOTAL DU PATRIMOINE", eur(s["grand_total"]), bold=True)
+    p.save()
 
 
 if __name__ == "__main__":
-    make_avis(HERE / "sample_avis_impot.pdf")
-    make_statement(HERE / "sample_statement.pdf")
-    (HERE / "sample_client.json").write_text(json.dumps(
-        {"profile": PROFILE, "avis": AVIS, "statement": STATEMENT}, indent=2, ensure_ascii=False))
-    print("Created sample_avis_impot.pdf, sample_statement.pdf and sample_client.json")
+    for cid, client in CLIENTS.items():
+        folder = OUT / cid
+        folder.mkdir(parents=True, exist_ok=True)
+        make_avis(client, folder / "avis_impot.pdf")
+        make_statement(client, folder / "statement.pdf")
+        data = {k: client[k] for k in ("label", "profile", "avis", "statement")}
+        (folder / "client.json").write_text(json.dumps(data, indent=2, ensure_ascii=False))
+        print("Created", folder)

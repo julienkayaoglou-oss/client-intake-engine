@@ -1,0 +1,90 @@
+{
+  "label": "Léa Martin: young professional working in Geneva (Switzerland)",
+  "profile": {
+    "people": [
+      {
+        "name": "Léa Martin",
+        "age": 29,
+        "nationalities": [
+          "FR"
+        ],
+        "country_of_residence": "FR",
+        "country_of_work": "CH"
+      }
+    ],
+    "children": 0
+  },
+  "avis": {
+    "salaires": null,
+    "revenus_source_etrangere": 84000,
+    "pays_revenus_etrangers": "CH",
+    "pensions_retraites": null,
+    "revenus_capitaux_mobiliers": 300,
+    "plus_values_mobilieres": null,
+    "revenus_fonciers": null,
+    "charges_deductibles": 0,
+    "plafond_per_declarant2": null,
+    "declarants": "MARTIN Léa",
+    "annee_revenus": 2025,
+    "situation_famille": "celibataire",
+    "nombre_parts": 1.0,
+    "revenu_brut_global": 75600,
+    "revenu_imposable": 75600,
+    "revenu_fiscal_reference": 75900,
+    "impot_net": 3214,
+    "prelevements_sociaux": 52,
+    "plafond_per_declarant1": 7560
+  },
+  "statement": {
+    "bank_name": "Banque Exemple (fictional)",
+    "client_names": "Mme Léa MARTIN",
+    "statement_date": "2026-11-30",
+    "grand_total": 53750,
+    "accounts": [
+      {
+        "account_name": "Compte courant",
+        "account_type": "compte_courant",
+        "owner": "Léa Martin",
+        "opening_date": null,
+        "total_value": 9800,
+        "cash_value": 9800,
+        "positions": []
+      },
+      {
+        "account_name": "Livret A",
+        "account_type": "livret",
+        "owner": "Léa Martin",
+        "opening_date": null,
+        "total_value": 22950,
+        "cash_value": 22950,
+        "positions": []
+      },
+      {
+        "account_name": "LDDS",
+        "account_type": "livret",
+        "owner": "Léa Martin",
+        "opening_date": null,
+        "total_value": 12000,
+        "cash_value": 12000,
+        "positions": []
+      },
+      {
+        "account_name": "Compte-titres",
+        "account_type": "compte_titres",
+        "owner": "Léa Martin",
+        "opening_date": "2024-09-01",
+        "total_value": 9000,
+        "cash_value": 500,
+        "positions": [
+          {
+            "name": "ETF MSCI World (fictional fund)",
+            "isin": null,
+            "asset_class": "fund",
+            "market_value": 8500,
+            "cost_basis": 7600
+          }
+        ]
+      }
+    ]
+  }
+}

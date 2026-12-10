@@ -28,6 +28,7 @@ class AvisImpot(BaseModel):
     revenus_source_etrangere: Optional[float] = Field(
         None, description="Foreign-source income declared with a right to a tax credit (e.g. Luxembourg salary)")
     pays_revenus_etrangers: Optional[str] = Field(None, description="Country of the foreign income, if shown")
+    pensions_retraites: Optional[float] = Field(None, description="Pensions and retirement income (before the 10% deduction)")
     revenus_capitaux_mobiliers: Optional[float] = Field(
         None, description="Dividends + interest (revenus de capitaux mobiliers)")
     plus_values_mobilieres: Optional[float] = Field(None, description="Capital gains on securities")

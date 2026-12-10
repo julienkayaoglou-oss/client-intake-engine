@@ -1,0 +1,155 @@
+{
+  "label": "Bernard & Monique Durand: retired couple, large wealth (Belgium link)",
+  "profile": {
+    "people": [
+      {
+        "name": "Bernard Durand",
+        "age": 72,
+        "nationalities": [
+          "FR"
+        ],
+        "country_of_residence": "FR",
+        "country_of_work": null
+      },
+      {
+        "name": "Monique Durand",
+        "age": 70,
+        "nationalities": [
+          "FR",
+          "BE"
+        ],
+        "country_of_residence": "FR",
+        "country_of_work": null
+      }
+    ],
+    "children": 3
+  },
+  "avis": {
+    "salaires": null,
+    "revenus_source_etrangere": null,
+    "pays_revenus_etrangers": null,
+    "pensions_retraites": 96000,
+    "revenus_capitaux_mobiliers": 48000,
+    "plus_values_mobilieres": 420000,
+    "revenus_fonciers": 38000,
+    "charges_deductibles": 0,
+    "plafond_per_declarant2": 4637,
+    "declarants": "DURAND Bernard et DURAND Monique",
+    "annee_revenus": 2025,
+    "situation_famille": "marie_pacse",
+    "nombre_parts": 2.0,
+    "revenu_brut_global": 129561,
+    "revenu_imposable": 129561,
+    "revenu_fiscal_reference": 597561,
+    "impot_net": 87907,
+    "prelevements_sociaux": 87032,
+    "plafond_per_declarant1": 4637
+  },
+  "statement": {
+    "bank_name": "Banque Exemple Privée (fictional)",
+    "client_names": "M. et Mme Bernard et Monique DURAND",
+    "statement_date": "2026-11-30",
+    "grand_total": 1533950,
+    "accounts": [
+      {
+        "account_name": "Compte courant joint",
+        "account_type": "compte_courant",
+        "owner": "Joint",
+        "opening_date": null,
+        "total_value": 64000,
+        "cash_value": 64000,
+        "positions": []
+      },
+      {
+        "account_name": "Livret A",
+        "account_type": "livret",
+        "owner": "Monique Durand",
+        "opening_date": null,
+        "total_value": 22950,
+        "cash_value": 22950,
+        "positions": []
+      },
+      {
+        "account_name": "LDDS",
+        "account_type": "livret",
+        "owner": "Bernard Durand",
+        "opening_date": null,
+        "total_value": 12000,
+        "cash_value": 12000,
+        "positions": []
+      },
+      {
+        "account_name": "Compte-titres joint",
+        "account_type": "compte_titres",
+        "owner": "Joint",
+        "opening_date": "1995-09-15",
+        "total_value": 595000,
+        "cash_value": 40000,
+        "positions": [
+          {
+            "name": "LVMH",
+            "isin": "FR0000121014",
+            "asset_class": "equity",
+            "market_value": 310000,
+            "cost_basis": 120000
+          },
+          {
+            "name": "Sanofi",
+            "isin": "FR0000120578",
+            "asset_class": "equity",
+            "market_value": 95000,
+            "cost_basis": 80000
+          },
+          {
+            "name": "Fonds obligataire euro (fictional fund)",
+            "isin": null,
+            "asset_class": "bond",
+            "market_value": 150000,
+            "cost_basis": 148000
+          }
+        ]
+      },
+      {
+        "account_name": "Assurance-vie Patrimoine",
+        "account_type": "assurance_vie",
+        "owner": "Bernard Durand",
+        "opening_date": "1998-06-01",
+        "total_value": 700000,
+        "cash_value": 0,
+        "positions": [
+          {
+            "name": "Fonds euros",
+            "isin": null,
+            "asset_class": "fonds_euros",
+            "market_value": 520000,
+            "cost_basis": null
+          },
+          {
+            "name": "UC Europe (fictional fund)",
+            "isin": null,
+            "asset_class": "fund",
+            "market_value": 180000,
+            "cost_basis": null
+          }
+        ]
+      },
+      {
+        "account_name": "PEA",
+        "account_type": "pea",
+        "owner": "Monique Durand",
+        "opening_date": "2005-02-10",
+        "total_value": 140000,
+        "cash_value": 0,
+        "positions": [
+          {
+            "name": "ETF Europe (fictional fund)",
+            "isin": null,
+            "asset_class": "fund",
+            "market_value": 140000,
+            "cost_basis": 90000
+          }
+        ]
+      }
+    ]
+  }
+}

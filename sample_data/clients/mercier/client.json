@@ -1,4 +1,5 @@
 {
+  "label": "Hélène & Thomas Mercier: cross-border couple (Luxembourg, USA)",
   "profile": {
     "people": [
       {
@@ -24,29 +25,31 @@
     "children": 2
   },
   "avis": {
+    "salaires": 62000,
+    "revenus_source_etrangere": 98000,
+    "pays_revenus_etrangers": "LU",
+    "pensions_retraites": null,
+    "revenus_capitaux_mobiliers": 5400,
+    "plus_values_mobilieres": 3200,
+    "revenus_fonciers": null,
+    "charges_deductibles": 4000,
+    "plafond_per_declarant2": 14200,
     "declarants": "MERCIER Thomas et MERCIER Hélène",
     "annee_revenus": 2025,
     "situation_famille": "marie_pacse",
     "nombre_parts": 3.0,
-    "salaires": 62000,
-    "revenus_source_etrangere": 98000,
-    "pays_revenus_etrangers": "LU",
-    "revenus_capitaux_mobiliers": 5400,
-    "plus_values_mobilieres": 3200,
-    "revenus_fonciers": null,
     "revenu_brut_global": 144000,
-    "charges_deductibles": 4000,
     "revenu_imposable": 140000,
     "revenu_fiscal_reference": 152600,
     "impot_net": 10631,
     "prelevements_sociaux": 1479,
-    "plafond_per_declarant1": 9800,
-    "plafond_per_declarant2": 14200
+    "plafond_per_declarant1": 9800
   },
   "statement": {
     "bank_name": "Banque Exemple (fictional)",
     "client_names": "M. et Mme Thomas et Hélène MERCIER",
     "statement_date": "2026-11-30",
+    "grand_total": 378950,
     "accounts": [
       {
         "account_name": "Compte courant joint",
@@ -145,7 +148,6 @@
           }
         ]
       }
-    ],
-    "grand_total": 378950
+    ]
   }
 }
