@@ -82,6 +82,7 @@
             "asset_class": "fund",
             "market_value": 8500,
             "cost_basis": 7600,
+            "quantity": null,
             "sector": null,
             "market": "WORLD",
             "exchange": null

@@ -83,6 +83,7 @@
             "asset_class": "equity",
             "market_value": 52000,
             "cost_basis": 38000,
+            "quantity": 640,
             "sector": null,
             "market": null,
             "exchange": null
@@ -93,6 +94,7 @@
             "asset_class": "equity",
             "market_value": 21400,
             "cost_basis": 15900,
+            "quantity": 120,
             "sector": null,
             "market": null,
             "exchange": null
@@ -103,6 +105,7 @@
             "asset_class": "fund",
             "market_value": 96300,
             "cost_basis": 71000,
+            "quantity": null,
             "sector": null,
             "market": "WORLD",
             "exchange": null
@@ -113,6 +116,7 @@
             "asset_class": "equity",
             "market_value": 8200,
             "cost_basis": 5100,
+            "quantity": 35,
             "sector": null,
             "market": null,
             "exchange": null
@@ -133,6 +137,7 @@
             "asset_class": "fonds_euros",
             "market_value": 85000,
             "cost_basis": null,
+            "quantity": null,
             "sector": null,
             "market": null,
             "exchange": null
@@ -143,6 +148,7 @@
             "asset_class": "fund",
             "market_value": 40000,
             "cost_basis": null,
+            "quantity": null,
             "sector": null,
             "market": "WORLD",
             "exchange": null
@@ -163,6 +169,7 @@
             "asset_class": "fund",
             "market_value": 31000,
             "cost_basis": null,
+            "quantity": null,
             "sector": null,
             "market": "WORLD",
             "exchange": null

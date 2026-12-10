@@ -25,9 +25,9 @@ def acc(name, type_, owner, total, cash=0, opened=None, positions=()):
             "total_value": total, "cash_value": cash, "positions": list(positions)}
 
 
-def pos(name, cls, value, cost=None, isin=None, market=None):
+def pos(name, cls, value, cost=None, isin=None, market=None, qty=None):
     return {"name": name, "isin": isin, "asset_class": cls, "market_value": value, "cost_basis": cost,
-            "sector": None, "market": market, "exchange": None}
+            "quantity": qty, "sector": None, "market": market, "exchange": None}
 
 
 def avis(**kw):
@@ -60,10 +60,10 @@ CLIENTS = {
             acc("Compte courant joint", "compte_courant", "Joint", 18500, 18500),
             acc("Livret A", "livret", "Hélène Mercier", 22950, 22950),
             acc("Compte-titres joint", "compte_titres", "Joint", 181500, 3600, "2016-05-02", [
-                pos("TotalEnergies SE", "equity", 52000, 38000, "FR0000120271"),
-                pos("Air Liquide", "equity", 21400, 15900, "FR0000120073"),
+                pos("TotalEnergies SE", "equity", 52000, 38000, "FR0000120271", qty=640),
+                pos("Air Liquide", "equity", 21400, 15900, "FR0000120073", qty=120),
                 pos("ETF MSCI World (fictional fund)", "fund", 96300, 71000, market="WORLD"),
-                pos("Apple Inc.", "equity", 8200, 5100, "US0378331005")]),
+                pos("Apple Inc.", "equity", 8200, 5100, "US0378331005", qty=35)]),
             acc("Assurance-vie Horizon", "assurance_vie", "Hélène Mercier", 125000, 0, "2014-03-12", [
                 pos("Fonds euros", "fonds_euros", 85000), pos("UC Actions Monde (fictional fund)", "fund", 40000, market="WORLD")]),
             acc("PER Individuel", "per", "Hélène Mercier", 31000, 0, "2023-01-10", [
@@ -91,8 +91,8 @@ CLIENTS = {
             acc("Livret A", "livret", "Monique Durand", 22950, 22950),
             acc("LDDS", "livret", "Bernard Durand", 12000, 12000),
             acc("Compte-titres joint", "compte_titres", "Joint", 595000, 40000, "1995-09-15", [
-                pos("LVMH", "equity", 310000, 120000, "FR0000121014"),
-                pos("Sanofi", "equity", 95000, 80000, "FR0000120578"),
+                pos("LVMH", "equity", 310000, 120000, "FR0000121014", qty=780),
+                pos("Sanofi", "equity", 95000, 80000, "FR0000120578", qty=1050),
                 pos("Fonds obligataire euro (fictional fund)", "bond", 150000, 148000, market="EU")]),
             acc("Assurance-vie Patrimoine", "assurance_vie", "Bernard Durand", 700000, 0, "1998-06-01", [
                 pos("Fonds euros", "fonds_euros", 520000), pos("UC Europe (fictional fund)", "fund", 180000, market="EU")]),
@@ -216,6 +216,8 @@ def make_statement(client, path):
         p.row(title, eur(a["total_value"]), bold=True)
         for x in a["positions"]:
             label = "   " + x["name"] + (f"  [{x['isin']}]" if x["isin"] else "")
+            if x.get("quantity"):
+                label += f"   {x['quantity']:g} titres"
             if x["cost_basis"]:
                 label += f"   prix de revient {eur(x['cost_basis'])}"
             p.row(label, eur(x["market_value"]))

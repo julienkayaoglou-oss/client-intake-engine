@@ -21,7 +21,8 @@ from dotenv import load_dotenv
 from engine.brief import quick_brief
 from engine.countries import COUNTRIES, COUNTRY_CHOICES
 from engine.i18n import LANGS, country, money, pct, t
-from engine.portfolio import MARKETS, SECTORS, positions_table
+from engine import livenews, market as mkt
+from engine.portfolio import MARKETS, SECTORS, annual_income, apply_live, positions_table
 from engine import simulate as sim
 from engine.report import brief_to_pdf
 from engine.rules import marginal_rate, run_rules, total_cash
@@ -193,7 +194,7 @@ LOOK_CSS = """
 .nwhy b, .ndisc b {display:block; font-size:.78rem; color:#4f5a8f; margin-bottom:.2rem; font-weight:600;}
 .ndisc {padding:.6rem 0; font-size:.9rem;}
 .hnews {display:grid; grid-template-columns:90px 1fr auto; gap:1rem; align-items:center; padding:.75rem 0; border-bottom:1px solid #eceef6;}
-.hnews .t {font-weight:600; color:var(--ink);} .hnews .d {color:var(--muted); font-size:.82rem;}
+.hnews .t {font-weight:600; color:var(--ink);} .hnews .t a {color:var(--ink); text-decoration:none;} .hnews .t a:hover {color:#3d4fb8;} .hnews .d {color:var(--muted); font-size:.82rem;}
 .hnews .who span {display:inline-block; font-size:.76rem; background:#e6e9fc; color:#2f3c96; border-radius:999px; padding:.1rem .55rem; margin-left:.25rem;}
 .hnews .who em {font-size:.78rem; color:var(--muted); font-style:normal;}
 /* alignment: same height for labels and texts so numbers line up */
@@ -451,6 +452,66 @@ if "clients" not in st.session_state:
     st.session_state.mode = "home"
 
 # ---------------------------------------------------------------------------
+# LIVE MARKET DATA (cached: prices 15 min, dividends and splits 6 hours, history and search 1 hour)
+# ---------------------------------------------------------------------------
+@st.cache_data(ttl=900, show_spinner=False)
+def cached_quote(sym):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return mkt.quote(sym), datetime.now(ZoneInfo("Europe/Paris")).strftime("%H:%M")
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def cached_rate(cur):
+    return mkt.eur_rate(cur)
+
+
+@st.cache_data(ttl=21600, show_spinner=False)
+def cached_div_splits(sym):
+    return mkt.dividends_12m(sym), mkt.splits_5y(sym)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_history(sym):
+    return mkt.history(sym)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_search(text):
+    return mkt.search(text)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_official_news():
+    return livenews.official_news()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_company_news(sym):
+    return livenews.company_news(sym)
+
+
+def live_market(c):
+    """Live price, dividends and splits (in euros) for every share of the client we can find on Yahoo."""
+    out = {"prices": {}, "div": {}, "splits": {}, "time": None}
+    for a in c.statement.accounts:
+        for p in a.positions:
+            sym = mkt.YAHOO.get(p.isin)
+            if p.asset_class != "equity" or not sym:
+                continue
+            q, t_ = cached_quote(sym)
+            rate = cached_rate(q["currency"]) if q else None
+            if q and rate:
+                out["prices"][p.isin] = q["price"] * rate
+                out["time"] = t_
+            div, spl = cached_div_splits(sym)
+            if div is not None and rate:
+                out["div"][p.isin] = div * rate
+            out["splits"][p.isin] = spl
+    return out
+
+
+# ---------------------------------------------------------------------------
 # SIDEBAR: language, AI lock, search, client list
 # ---------------------------------------------------------------------------
 with st.sidebar:
@@ -458,6 +519,7 @@ with st.sidebar:
                 '<small>France · Luxembourg</small></div></div>', unsafe_allow_html=True)
     lang = st.segmented_control("Language", list(LANGS), format_func=str.upper, default="en", key="lang",
                                 label_visibility="collapsed") or "en"
+    st.toggle(UI["live_toggle"][lang], value=True, key="live_prices", help=UI["live_help"][lang])
     mode = st.session_state.mode
     st.button(UI["nav_home"][lang], icon=":material/home:", on_click=set_mode, args=("home",), width="stretch",
               type="primary" if mode == "home" else "tertiary")
@@ -506,6 +568,12 @@ def render_steps():
         text = text.split(". ")[0].rstrip(".") + "."
         col.markdown(f'<div class="step"><div class="n">{num}</div><br><b>{name}</b>{b}<br>'
                      f'<span style="color:#6b736f;font-size:.88rem">{text}</span></div>', unsafe_allow_html=True)
+
+
+def rate_txt(x, lang):
+    """1.7 % with the right decimals: 0.017 -> '1,7 %', 0.0263 -> '2,63 %'."""
+    txt = f"{x * 100:.2f}".rstrip("0").rstrip(".")
+    return txt + "%" if lang == "en" else txt.replace(".", ",") + " %"
 
 
 def date_txt(iso, lang):
@@ -800,6 +868,19 @@ with pop_col.popover(UI["edit_profile"][lang], width="stretch"):
 
 profile = ClientProfile(people=people, children=children)
 client = ClientFile(profile=profile, avis=avis, statement=statement)
+statement_doc = statement  # the statement as written, for the Documents tab
+# Live prices: each share = number of shares x live price. Every number below then uses live values.
+live = live_market(client) if st.session_state.get("live_prices", True) else None
+if live and live["prices"]:
+    client, live_changed = apply_live(client, live["prices"])
+    statement = client.statement
+if not st.session_state.get("live_prices", True):
+    live_txt = UI["live_off"][lang]
+elif live and live["prices"]:
+    live_txt = UI["live_fake"][lang] if mkt.FAKE else UI["live_ok"][lang].format(t=live["time"])
+else:
+    live_txt = UI["live_none"][lang]
+income = annual_income(client, live["div"] if live else {})
 checks = run_checks(client, lang)
 flags = run_rules(client, lang)
 tmi = marginal_rate(avis.revenu_imposable, avis.nombre_parts) if avis.revenu_imposable else None
@@ -843,7 +924,9 @@ with T_OVERVIEW:
         (UI["k_cash"][lang], pct(cash_share, lang), UI["kpi_cash_sub"][lang], cash_share > N("cash_limit")),
         (UI["k_stock"][lang], pct(stock_share, lang) if top_stock else "-",
          top_stock[0] if top_stock else UI["no_stock"][lang], stock_share > N("single_stock_limit")),
+        (UI["k_income_year"][lang], money(income["total"], lang), UI["k_income_year_sub"][lang], False),
     ])
+    st.caption(live_txt)
 
     st.markdown(f'<div class="section">{UI["top_topics"][lang]}</div>', unsafe_allow_html=True)
     if not flags:
@@ -904,6 +987,27 @@ with T_NEWS:
     if not shown:
         st.info(UI["news_none"][lang])
     render_news(shown, lang)
+
+    # Live part, refreshed every hour: news on the client's shares (trusted publishers only) and official feeds.
+    st.markdown(f'<div class="section">{UI["news_live"][lang]}</div>', unsafe_allow_html=True)
+    st.caption(UI["news_live_help"][lang])
+    rows = ""
+    for a in statement.accounts:
+        for p in a.positions:
+            sym = mkt.YAHOO.get(p.isin)
+            if p.asset_class == "equity" and sym:
+                for n in cached_company_news(sym):
+                    rows += (f'<div class="hnews"><div class="d">{date_txt(n["date"], lang) if n["date"][:4].isdigit() else n["date"]}</div>'
+                             f'<div><div class="t"><a href="{n["link"]}" target="_blank">{n["title"]}</a></div>'
+                             f'<div class="d">{n["source"]}</div></div><div class="who"><span>{p.name.rstrip(".")}</span></div></div>')
+    for n in cached_official_news():
+        rows += (f'<div class="hnews"><div class="d">{date_txt(n["date"], lang) if n["date"][:4].isdigit() else n["date"]}</div>'
+                 f'<div><div class="t"><a href="{n["link"]}" target="_blank">{n["title"]}</a></div>'
+                 f'<div class="d">{n["source"]}</div></div><div class="who"><span>{UI["news_official"][lang]}</span></div></div>')
+    if rows:
+        st.markdown(rows, unsafe_allow_html=True)
+    else:
+        st.caption(UI["news_live_none"][lang])
     st.caption(UI["news_rule"][lang])
 
 # ---- 3. BRIEF ---------------------------------------------------------------
@@ -962,7 +1066,7 @@ with T_DATA:
     with d2:
         st.markdown(f"*{UI['accounts'][lang]}*")
         rows = []
-        for a in statement.accounts:
+        for a in statement_doc.accounts:
             for p in a.positions:
                 rows.append({UI["col_account"][lang]: a.account_name, UI["col_position"][lang]: p.name,
                              UI["col_class"][lang]: CLASS_LABELS[p.asset_class][lang],
@@ -981,18 +1085,25 @@ with T_PORTFOLIO:
     if not prow:
         st.info(UI["no_positions"][lang])
     else:
+        def num_txt(x, dec=0, sign=False):
+            if x is None:
+                return "–"
+            txt = f"{x:+,.{dec}f}" if sign else f"{x:,.{dec}f}"
+            return txt.replace(",", " ").replace(".", ",") if lang != "en" else txt
         df = pd.DataFrame([{
-            UI["col_position"][lang]: r["name"], UI["col_class"][lang]: CLASS_LABELS[r["asset_class"]][lang],
+            UI["col_position"][lang]: r["name"],
             UI["col_sector"][lang]: SECTORS[r["sector"]][lang], UI["col_market"][lang]: MARKETS[r["market"]][lang],
-            UI["col_exchange"][lang]: r["exchange"], UI["col_account"][lang]: r["account"],
-            UI["col_value"][lang]: r["value"], UI["col_weight"][lang]: r["weight"] * 100,
-            UI["col_gain"][lang]: r["gain"], UI["col_gain_pct"][lang]: None if r["gain_pct"] is None else r["gain_pct"] * 100,
+            UI["col_exchange"][lang]: r["exchange"], UI["col_qty"][lang]: num_txt(r["quantity"]),
+            UI["col_price"][lang]: num_txt(r["price"], 2),
+            UI["col_value"][lang]: num_txt(r["value"]), UI["col_weight"][lang]: r["weight"] * 100,
+            UI["col_gain_pct"][lang]: "–" if r["gain_pct"] is None else num_txt(r["gain_pct"] * 100, 0, True) + " %",
         } for r in sorted(prow, key=lambda r: -r["value"])])
+        right = st.column_config.TextColumn(alignment="right")
         st.dataframe(df, hide_index=True, width="stretch", column_config={
-            UI["col_value"][lang]: st.column_config.NumberColumn(UI["col_value"][lang], format="localized"),
-            UI["col_weight"][lang]: st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100),
-            UI["col_gain"][lang]: st.column_config.NumberColumn(UI["col_gain"][lang], format="localized"),
-            UI["col_gain_pct"][lang]: st.column_config.NumberColumn(format="%+.0f%%")})
+            UI["col_qty"][lang]: right, UI["col_price"][lang]: right, UI["col_gain_pct"][lang]: right,
+            UI["col_value"][lang]: right,
+            UI["col_weight"][lang]: st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)})
+        st.caption(live_txt)
         st.caption(UI["pf_how"][lang])
         invested_total = sum(r["value"] for r in prow)
         by_sector, by_market = {}, {}
@@ -1009,6 +1120,39 @@ with T_PORTFOLIO:
         with p2:
             donut(by_market, market_order, MARKETS, invested_total, UI["chart_market"][lang], lang,
                   center=UI["invested"][lang])
+
+    # Yearly income: dividends (live data), livrets and fonds euros (sourced rates)
+    st.markdown(f'<div class="section">{UI["inc_title"][lang]}</div>', unsafe_allow_html=True)
+    i1, _, i2 = st.columns([10, 1, 10])
+    with i1:
+        st.markdown('<table class="legend">' + "".join(
+            f'<tr><td>{lbl}</td><td class="num">{money(v, lang)}</td></tr>' for lbl, v in [
+                (UI["inc_div"][lang], income["dividends"]),
+                (UI["inc_liv"][lang].format(r=rate_txt(N("livret_a_rate"), lang)), income["livrets"]),
+                (UI["inc_fe"][lang].format(r=rate_txt(N("fonds_euros_avg"), lang)), income["fonds_euros"])])
+            + f'<tr><td><b>{UI["inc_total"][lang]}</b></td><td class="num"><b>{money(income["total"], lang)}</b></td></tr></table>',
+            unsafe_allow_html=True)
+        notes = [UI["inc_note"][lang]]
+        if income["unknown"]:
+            notes.insert(0, UI["inc_unknown"][lang].format(n=", ".join(income["unknown"])))
+        st.caption(" ".join(notes))
+    with i2:
+        drows, split_txt = [], []
+        for a in statement.accounts:
+            for p in a.positions:
+                if p.asset_class == "equity":
+                    dps = (live or {}).get("div", {}).get(p.isin)
+                    for d, r in (live or {}).get("splits", {}).get(p.isin) or []:
+                        split_txt.append(f"{p.name} {r:g}:1 ({date_txt(d, lang)})")
+                    drows.append({UI["col_position"][lang]: p.name,
+                                  UI["col_div"][lang]: "–" if dps is None else f"{dps:.2f}".replace(".", "," if lang != "en" else "."),
+                                  UI["col_income"][lang]: money(dps * p.quantity, lang) if dps is not None and p.quantity else "–"})
+        if drows:
+            st.dataframe(pd.DataFrame(drows), hide_index=True, width="stretch", column_config={
+                UI["col_div"][lang]: st.column_config.TextColumn(alignment="right"),
+                UI["col_income"][lang]: st.column_config.TextColumn(alignment="right")})
+            st.caption(f'{UI["col_splits"][lang]} : {", ".join(split_txt) if split_txt else UI["no_splits"][lang]}. '
+                       + UI["splits_note"][lang])
 
 # ---- SIMULATIONS ------------------------------------------------------------
 with T_SIM:

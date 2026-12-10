@@ -57,6 +57,22 @@ SOURCES: dict[str, Number] = {
         url="https://www.legifiscal.fr/reperes-fiscaux/flat-tax-pfu-champ-application-taux-applicables-2026.html",
         checked=CHECKED,
     ),
+    "livret_a_rate": Number(
+        value=0.017,
+        kind="law",
+        meaning="Interest rate of the Livret A and the LDDS since 1 August 2026",
+        source="Gouvernement, info.gouv.fr (1 August 2026)",
+        url="https://www.info.gouv.fr/actualite/augmentation-du-taux-du-livret-a-a-compter-du-1er-aout-2026",
+        checked=CHECKED,
+    ),
+    "fonds_euros_avg": Number(
+        value=0.0263,
+        kind="policy",
+        meaning="Average fonds euros return in 2025 (ACPR). Our estimate for a contract whose own rate we do not know",
+        source="ACPR via Moneyvox (30 June 2026)",
+        url="https://www.moneyvox.fr/assurance-vie/actualites/108096/le-taux-moyen-reste-a-2-63-en-2025-comme-en-2024-selon-acpr",
+        checked=CHECKED,
+    ),
     "pfu_income_tax_part": Number(
         value=0.128,
         kind="law",

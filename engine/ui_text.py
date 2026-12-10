@@ -635,3 +635,51 @@ UI.update({
     "news_clients": {"en": "Concerns", "fr": "Concerne", "de": "Betrifft"},
     "news_nobody": {"en": "No client concerned", "fr": "Aucun client concerné", "de": "Kein Kunde betroffen"},
 })
+
+# ---------------------------------------------------------------------------
+# Live prices and yearly income
+# ---------------------------------------------------------------------------
+UI.update({
+    "live_toggle": {"en": "Live prices", "fr": "Cours en direct", "de": "Live-Kurse"},
+    "live_help": {"en": "Share values = number of shares x price from Yahoo Finance, refreshed every 15 minutes. Funds keep the statement value.",
+                  "fr": "Valeur des actions = nombre de titres x cours Yahoo Finance, mis à jour toutes les 15 minutes. Les fonds gardent la valeur du relevé.",
+                  "de": "Aktienwert = Stückzahl x Kurs von Yahoo Finance, alle 15 Minuten aktualisiert. Fonds behalten den Wert des Auszugs."},
+    "live_ok": {"en": "Live prices at {t} (Yahoo Finance, can be 15 min late). Funds keep the statement value.",
+                "fr": "Cours en direct à {t} (Yahoo Finance, jusqu'à 15 min de retard). Les fonds gardent la valeur du relevé.",
+                "de": "Live-Kurse um {t} (Yahoo Finance, bis 15 Min. verzögert). Fonds behalten den Wert des Auszugs."},
+    "live_fake": {"en": "FAKE test prices (offline test mode).", "fr": "Cours FICTIFS de test (mode hors connexion).",
+                  "de": "FIKTIVE Testkurse (Offline-Testmodus)."},
+    "live_none": {"en": "Live prices not available right now: values of the bank statement.",
+                  "fr": "Cours en direct indisponibles pour le moment : valeurs du relevé bancaire.",
+                  "de": "Live-Kurse gerade nicht verfügbar: Werte des Kontoauszugs."},
+    "live_off": {"en": "Values of the bank statement.", "fr": "Valeurs du relevé bancaire.", "de": "Werte des Kontoauszugs."},
+    "col_qty": {"en": "Shares", "fr": "Nb de titres", "de": "Stück"},
+    "col_price": {"en": "Price €", "fr": "Cours €", "de": "Kurs €"},
+    "col_div": {"en": "Dividend 12 months (€ per share)", "fr": "Dividende 12 mois (€ par titre)", "de": "Dividende 12 Monate (€ je Aktie)"},
+    "col_income": {"en": "Yearly income €", "fr": "Revenu annuel €", "de": "Jahresertrag €"},
+    "col_splits": {"en": "Splits (5 years)", "fr": "Splits (5 ans)", "de": "Splits (5 Jahre)"},
+    "k_income_year": {"en": "Estimated yearly income", "fr": "Revenu annuel estimé", "de": "Geschätzter Jahresertrag"},
+    "k_income_year_sub": {"en": "Dividends and interest", "fr": "Dividendes et intérêts", "de": "Dividenden und Zinsen"},
+    "inc_title": {"en": "Estimated yearly income", "fr": "Revenu annuel estimé", "de": "Geschätzter Jahresertrag"},
+    "inc_div": {"en": "Share dividends (last 12 months)", "fr": "Dividendes des actions (12 derniers mois)", "de": "Aktiendividenden (letzte 12 Monate)"},
+    "inc_liv": {"en": "Livret interest ({r})", "fr": "Intérêts des livrets ({r})", "de": "Sparbuchzinsen ({r})"},
+    "inc_fe": {"en": "Fonds euros ({r}, 2025 average)", "fr": "Fonds euros ({r}, moyenne 2025)", "de": "Fonds euros ({r}, Schnitt 2025)"},
+    "inc_total": {"en": "Total before tax", "fr": "Total avant impôt", "de": "Summe vor Steuern"},
+    "inc_unknown": {"en": "No dividend data for: {n}.", "fr": "Pas de données de dividende pour : {n}.", "de": "Keine Dividendendaten für: {n}."},
+    "inc_note": {"en": "Funds and bonds are not counted: many funds keep their income inside (capitalisation).",
+                 "fr": "Les fonds et obligations ne sont pas comptés : beaucoup de fonds gardent leurs revenus (capitalisation).",
+                 "de": "Fonds und Anleihen zählen nicht mit: viele Fonds behalten ihre Erträge (thesaurierend)."},
+    "no_splits": {"en": "none", "fr": "aucun", "de": "keine"},
+    "splits_note": {"en": "A split gives more shares at a lower price: the value held does not change.",
+                    "fr": "Un split donne plus d'actions à un prix plus bas : la valeur détenue ne change pas.",
+                    "de": "Ein Split gibt mehr Aktien zu einem niedrigeren Preis: der gehaltene Wert ändert sich nicht."},
+})
+UI.update({
+    "news_live": {"en": "Live: latest news", "fr": "En direct : dernières infos", "de": "Live: neueste Nachrichten"},
+    "news_live_help": {"en": "Refreshed every hour. News on the client's shares from big news agencies and financial papers only, and the official feeds of the AMF and the ECB.",
+                       "fr": "Mis à jour toutes les heures. Infos sur les actions du client venant uniquement des grandes agences et journaux financiers, et flux officiels de l'AMF et de la BCE.",
+                       "de": "Stündlich aktualisiert. Nachrichten zu den Aktien des Kunden nur von großen Agenturen und Finanzzeitungen, dazu die offiziellen Feeds von AMF und EZB."},
+    "news_live_none": {"en": "Live news not available right now.", "fr": "Infos en direct indisponibles pour le moment.",
+                       "de": "Live-Nachrichten gerade nicht verfügbar."},
+    "news_official": {"en": "Official", "fr": "Officiel", "de": "Offiziell"},
+})

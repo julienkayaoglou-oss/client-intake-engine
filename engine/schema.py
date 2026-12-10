@@ -60,6 +60,7 @@ class Position(BaseModel):
                     "fonds_euros = assurance-vie euro fund; cash; other")
     market_value: float
     cost_basis: Optional[float] = Field(None, description="Purchase cost (prix de revient), if shown")
+    quantity: Optional[float] = Field(None, description="Number of shares or fund units, if shown")
     sector: Optional[str] = Field(None, description="Only if written on the statement. One of: energy, materials, "
                                   "industrials, consumer, staples, health, financials, tech, telecom, utilities, "
                                   "real_estate, diversified")
