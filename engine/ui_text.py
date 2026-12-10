@@ -588,3 +588,20 @@ def _no_emoji(text: str) -> str:
 for _entry in UI.values():
     for _k, _v in _entry.items():
         _entry[_k] = _no_emoji(_v)
+
+# ---------------------------------------------------------------------------
+# Round 7: friendlier home page
+# ---------------------------------------------------------------------------
+HOME_TITLE = {"en": "Your next client meeting, ready in <em>one minute</em>",
+              "fr": "Votre prochain rendez-vous client, prêt en <em>une minute</em>",
+              "de": "Ihr nächstes Kundengespräch, fertig in <em>einer Minute</em>"}
+FACTS = {"en": ["<b>1 min</b> instead of 3 hours", "<b>100%</b> of numbers sourced", "<b>3</b> languages"],
+         "fr": ["<b>1 min</b> au lieu de 3 heures", "<b>100 %</b> des chiffres sourcés", "<b>3</b> langues"],
+         "de": ["<b>1 Min.</b> statt 3 Stunden", "<b>100 %</b> der Zahlen mit Quelle", "<b>3</b> Sprachen"]}
+ILLU = {"en": ("Tax notice", "Bank statement", "Meeting note"),
+        "fr": ("Avis d'impôt", "Relevé bancaire", "Note de RDV"),
+        "de": ("Steuerbescheid", "Kontoauszug", "Gesprächsnotiz")}
+UI.update({
+    "home_kicker": {"en": "For private bankers in France and Luxembourg", "fr": "Pour les banquiers privés en France et au Luxembourg",
+                    "de": "Für Private Banker in Frankreich und Luxemburg"},
+})
