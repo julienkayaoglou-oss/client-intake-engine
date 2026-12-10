@@ -55,6 +55,9 @@ The AI is switched off on the public demo, so it costs nothing.
   reminders found in the documents (PEA 5 years, assurance-vie 8 years, age 70, 31 December) plus tasks, as a calendar file.
 - **Compare clients:** all clients side by side, sortable, with what each one owns.
 - **Update documents:** a new tax notice or bank statement can replace the old one on an existing client.
+- **2-minute tour:** a guided walk through 7 screens (button on the home page and in the sidebar), for a first visit.
+- **Consistent sample numbers:** the totals on each sample tax notice are computed by the app's own tax engine
+  (`sample_data/make_samples.py`), so the notice, the "Income tax" tab and the brief show the same figures.
 
 ### How to add a client
 - **Type the numbers (free):** copy the boxes of the tax notice and the bank accounts into a form. No AI.
@@ -133,6 +136,16 @@ inventing anything.
    Settings > Secrets and add `ANTHROPIC_API_KEY = "..."` **and** `APP_PASSWORD = "..."`. The AI then
    works only after the owner types the password in the sidebar, so visitors cannot spend your money.
    Set a monthly spending limit in the Anthropic Console first.
+
+## Where the code is
+| Folder | What it holds |
+|---|---|
+| `engine/` | every rule and calculation, with no screen code (easy to test) |
+| `app.py` | the sidebar and the page of one client, with its tabs |
+| `ui/pages.py` | pages without a client: home, add a client, compare, how it works |
+| `ui/nav.py` | navigation, client list, client numbers, guided tour |
+| `ui/forms.py`, `ui/widgets.py` | forms and small display pieces (number cards, donut charts, news cards) |
+| `ui/data.py`, `ui/style.py` | live market data with its cache, and the look (CSS, colours) |
 
 ## Run the tests
 ```

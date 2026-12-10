@@ -5,13 +5,21 @@ What the advisor does:
   1. Choose the language (English, French, German)
   2. Search and pick a client, or add a new one (upload PDFs with AI, type the numbers, or open a saved file)
   3. Check the small client form on the left (age, nationality, work country...)
-  4. Read the results: overview, flags, brief, checks, data, sources
+  4. Read the results: overview, flags, tax, portfolio, client file, inheritance, brief...
+
+Where things are:
+  app.py          the sidebar and the page of ONE client (its tabs)
+  ui/pages.py     the pages without a client: home, add a client, compare, how it works
+  ui/nav.py       navigation, client list, client numbers, guided tour
+  ui/forms.py     forms to type a client by hand
+  ui/widgets.py   small display pieces (number cards, donut charts, news cards)
+  ui/data.py      live market data with its cache
+  ui/style.py     the look (CSS, colours)
+  engine/         all the rules and calculations, with no screen code
 """
 import hmac
 import json
 import os
-import unicodedata
-from pathlib import Path
 
 import altair as alt
 import pandas as pd
@@ -19,36 +27,31 @@ import streamlit as st
 import streamlit.components.v1 as components
 from dotenv import load_dotenv
 
+from engine import estate as est, fees as feesmod, followup, kyc as kycmod, retirement, suitability as suit, wealth, worldmap
+from engine import incometax as itx, market as mkt, simulate as sim, strategy, track
 from engine.brief import quick_brief
-from engine.countries import COUNTRIES, COUNTRY_CHOICES
-from engine.i18n import LANGS, country, money, pct, t
-from engine import incometax as itx, livenews, market as mkt, strategy, track
-from engine.presentation import build_pdf, build_pptx
+from engine.countries import COUNTRY_CHOICES
+from engine.i18n import LANGS, country, money, pct
+from engine.news import GROUPS as NEWS_GROUPS, NEWS_CHECKED, relevant as relevant_news
 from engine.portfolio import MARKETS, SECTORS, annual_income, apply_live, positions_table
-from engine import simulate as sim
+from engine.presentation import build_pdf, build_pptx
 from engine.report import brief_to_pdf
 from engine.rules import marginal_rate, run_rules, total_cash
-from engine.schema import Account, AvisImpot, ClientFile, ClientProfile, Person, Position, Statement
+from engine.schema import AvisImpot, ClientFile, ClientProfile, Person, Statement
 from engine.sources import N, SOURCES
-from engine.news import GROUPS as NEWS_GROUPS, NEWS, NEWS_CHECKED, STATUS as NEWS_STATUS, relevant as relevant_news, source_info
-from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, HOW, RULES_TABLE, SAMPLE_LABELS,
-                            SITUATIONS, STEPS, UI)
+from engine.ui_text import ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, SAMPLE_LABELS, SITUATIONS, UI
 from engine.validator import run_checks
-from engine import estate as est, fees as feesmod, followup, kyc as kycmod, retirement, suitability as suit, wealth, worldmap
+from ui import pages, style as ui_style
+from ui.data import cached_company_news, cached_history, cached_official_news, cached_quote, cached_rate, cached_search, live_market
+from ui.forms import avis_form, country_fmt, statement_form
+from ui.nav import CLIENT_DIR, GITHUB, TOUR, label_of, load_samples, no_of, set_mode, tour_go
+from ui.style import AV, PALETTE
+from ui.widgets import (ACCOUNT_ORDER, CLASS_ORDER, asset_split, date_txt, dec, donut, flag, initials, kpi_cards, ledger,
+                        num_fr, plain, rate_txt, render_news)
 
 load_dotenv()  # reads ANTHROPIC_API_KEY (and APP_PASSWORD) from the .env file on your computer
 st.set_page_config(page_title="Client Intake Engine", page_icon=":material/account_balance:", layout="wide")
 
-ROOT = Path(__file__).parent
-CLIENT_DIR = ROOT / "sample_data" / "clients"
-GITHUB = "https://github.com/julienkayaoglou-oss/client-intake-engine"
-SAMPLE_ORDER = ["mercier", "durand", "martin"]
-FIRST_NO = 100241  # client numbers start here (fictional)
-
-# Chart colours: one fixed colour per category (validated palette, colour-blind safe in this order).
-PALETTE = ["#3d4fb8", "#d08a3c", "#1d93a6", "#c45f86", "#7656a8", "#7a9a2e", "#2f6db3", "#b8462f"]  # validated
-ACCOUNT_ORDER = ["compte_courant", "livret", "compte_titres", "pea", "assurance_vie", "per", "other"]
-CLASS_ORDER = ["cash", "fonds_euros", "bond", "fund", "equity", "other"]
 
 # THE AI SWITCH
 # - No API key (the public demo): the AI is never called, so it costs nothing.
@@ -57,434 +60,7 @@ CLASS_ORDER = ["cash", "fonds_euros", "bond", "fund", "equity", "other"]
 HAS_KEY = bool(os.getenv("ANTHROPIC_API_KEY"))
 PASSWORD = os.getenv("APP_PASSWORD", "")
 
-st.markdown("""
-<style>
-/* One font, one accent colour, lots of white space. */
-:root {--ink:#1d2320; --muted:#6b736f; --line:#e7e9e6; --soft:#f5f6f4; --green:#3d4fb8; --mint:#eaf4ef;
-       --red:#c0392b; --redbg:#fbeceA; --amber:#a86400; --amberbg:#fbf3e3; --okgreen:#2e7d46;
-       --font:"Plus Jakarta Sans",sans-serif;}
-.block-container {padding-top: 2.6rem; max-width: 1180px;}
-h1, h2, h3, h4 {font-family:var(--font); font-weight:600; letter-spacing:-0.015em; color:var(--ink);}
-.cc {font-size:.68rem; font-weight:600; background:var(--soft); color:var(--muted); border:1px solid var(--line);
-     border-radius:4px; padding:0 .28rem; margin-left:.2rem;}
-.red {color: var(--red); font-weight:500;}
-/* sidebar brand */
-.brand {display:flex; align-items:center; gap:.6rem; margin:-.8rem 0 1.1rem 0;}
-.brand .mark {width:30px; height:30px; border-radius:8px; background:var(--green); flex-shrink:0;}
-.brand .name {font-size:1.05rem; font-weight:600; color:var(--ink); line-height:1.1;}
-.brand small {display:block; color:var(--muted); font-size:.74rem; font-weight:400; margin-top:.1rem;}
-/* home */
-.hello {margin:0 0 1.4rem 0;}
-.hello h1 {font-size:1.9rem; font-weight:600; margin:0; padding:0;}
-.hello p {color:var(--muted); margin:.25rem 0 0 0;}
-/* client header */
-.chead {display:flex; justify-content:space-between; align-items:flex-start; padding:.2rem 0 1rem 0;
-        border-bottom:1px solid var(--line); margin-bottom:.6rem;}
-.chead h2 {font-size:1.75rem; font-weight:600; margin:0; padding:0;}
-.chead .sub {color:var(--muted); margin-top:.15rem;}
-.chead .no {text-align:right; color:var(--muted); font-size:.76rem;}
-.chead .no b {display:block; font-size:1.05rem; color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums;}
-/* guided tour */
-.tour {background:#eef0fc; border-left:4px solid #3d4fb8; border-radius:10px; padding:.75rem 1rem; margin:.2rem 0 .5rem 0;}
-.tour .k {font-size:.76rem; color:#3d4fb8; font-weight:600; text-transform:uppercase; letter-spacing:.04em;}
-.tour h4 {margin:.1rem 0 .2rem 0; padding:0; font-size:1.05rem; font-weight:600;}
-.tour p {margin:0; color:#3d4541;}
-.tags {margin-top:.7rem; display:flex; gap:.4rem; flex-wrap:wrap;}
-.tags > span {background:var(--soft); border-radius:999px; padding:.15rem .65rem; font-size:.84rem; color:#3d4541;}
-/* number cards */
-.kpis {display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem; margin:.7rem 0 1.4rem 0;}
-.kpi {border-radius:12px; padding:.95rem 1rem; background:#fff; border:1px solid var(--line);}
-.kpi .l {color:var(--muted); font-size:.82rem; font-weight:500;}
-.kpi .v {color:var(--ink); font-size:1.45rem; font-weight:600; margin:.25rem 0 .1rem 0; white-space:nowrap;
-         letter-spacing:-.01em; font-variant-numeric:tabular-nums;}
-.kpi .s {color:var(--muted); font-size:.78rem;}
-.kpi .v.long {font-size:1.12rem; line-height:2.32rem; position:relative; top:.1rem;}
-.kpi.warn .v {color:var(--ink);}
-.att {display:inline-flex; align-items:center; margin-top:.45rem; background:#fff; border-radius:999px; padding:.1rem .55rem; font-size:.74rem; font-weight:600; color:#2f3c96;}
-.att .dot {background:#e8875f; margin-right:.35rem;}
-/* client cards on the home page */
-[class*="st-key-card_"] {background:#fff; border:1px solid var(--line); border-radius:14px;
-                          padding:1.1rem 1.1rem 1rem 1.1rem; height:100%; transition:border-color .15s, box-shadow .15s;}
-[class*="st-key-card_"]:hover {border-color:#cfd6d2; box-shadow:0 6px 18px rgba(29,35,32,.06);}
-[class*="st-key-card___new__"] {background:var(--soft); border:1px dashed #d3d8d4;}
-.cno {font-size:.74rem; color:var(--muted); font-variant-numeric:tabular-nums;}
-.cname {font-size:1.1rem; font-weight:600; color:var(--ink); margin:.35rem 0 .1rem 0;}
-.cdesc {color:var(--muted); font-size:.86rem; min-height:2.7em;}
-.cnum {font-size:1.35rem; font-weight:600; color:var(--ink); margin:.8rem 0 0 0; font-variant-numeric:tabular-nums;}
-.cmeta {color:var(--muted); font-size:.84rem; margin-bottom:.8rem;}
-.dot {display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:.3rem; vertical-align:1px;}
-/* flag cards */
-[class*="st-key-flag_"] {background:#fff; border:1px solid var(--line); border-radius:12px; padding:1rem 1.2rem;}
-.prio {display:inline-block; font-size:.72rem; font-weight:600; border-radius:999px; padding:.1rem .55rem;}
-.prio.high {background:var(--redbg); color:var(--red);} .prio.medium {background:var(--amberbg); color:var(--amber);}
-.prio.low {background:var(--mint); color:var(--okgreen);}
-.ftitle {font-size:1.08rem; font-weight:600; color:var(--ink); margin:.45rem 0 .3rem 0;}
-/* steps */
-.step {border:1px solid var(--line); border-radius:12px; padding:1rem; height:100%;}
-.step .n {width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-          font-size:.85rem; font-weight:600; background:var(--mint); color:var(--green);}
-.step b {display:block; margin:.5rem 0 .2rem 0; font-size:1rem; font-weight:600;}
-.badge {display:inline-block; padding:0 .4rem; font-size:.66rem; font-weight:600; border-radius:4px; margin-left:.35rem;
-        vertical-align:2px; background:var(--soft); color:var(--muted); border:1px solid var(--line);}
-/* donut legend */
-.legend {width:100%; border-collapse:collapse; font-size:.88rem;}
-.legend td {padding:6px 4px; border-bottom:1px solid #f0f1ef;}
-.legend td.num {text-align:right; white-space:nowrap; color:#333; font-variant-numeric:tabular-nums;}
-.legend .sw {display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:0;}
-.ctitle2 {font-size:1rem; font-weight:600; color:var(--ink);}
-.ledger {width:100%; border-collapse:collapse; font-size:.92rem; margin:.2rem 0 .3rem 0;}
-.ledger td {padding:.38rem .2rem; border-bottom:1px solid var(--line);}
-.ledger td.a {text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; width:10.5rem;}
-.ledger tr.sub td {color:var(--muted); font-size:.85rem;}
-.ledger tr.sub td:first-child {padding-left:1.1rem;}
-.ledger tr.tot td {font-weight:600; color:var(--ink); border-bottom:none; border-top:2px solid #c9cff3;}
-.stepno {display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; border-radius:50%;
-         background:#2f3c96; color:#fff; font-weight:600; font-size:.85rem; margin-right:.6rem;}
-.steph {font-size:1.05rem; font-weight:600; color:var(--ink); display:flex; align-items:center; margin:.1rem 0 .2rem 0;}
-.section {font-size:1.15rem; font-weight:600; color:var(--ink); margin:1.6rem 0 .7rem 0;}
-</style>
-""", unsafe_allow_html=True)
-
-
-# Shared colour touches: avatars, flag borders, soft stats.
-st.markdown("""
-<style>
-.av {width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-     font-weight:600; font-size:.95rem; background:var(--avbg,#eaf4ef); color:var(--avfg,#16775c);}
-.ctop {display:flex; justify-content:space-between; align-items:center;}
-.chead .who {display:flex; gap:1rem; align-items:center;}
-.chead .av {width:56px; height:56px; font-size:1.2rem;}
-.stats {display:flex; gap:.6rem; margin-top:1rem; flex-wrap:wrap;}
-.stats div {border-radius:12px; padding:.55rem .9rem; font-size:.84rem; color:var(--muted); background:var(--soft);}
-.stats b {display:block; font-size:1.15rem; color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums;}
-[class*="st-key-flag_high"] {border-left:4px solid #e0705f !important;}
-[class*="st-key-flag_medium"] {border-left:4px solid #e3a93b !important;}
-[class*="st-key-flag_low"] {border-left:4px solid #5fb489 !important;}
-.kpi .ic {width:28px; height:28px; border-radius:8px; margin-bottom:.55rem; background:var(--icbg,#eaf4ef);}
-</style>
-""", unsafe_allow_html=True)
-
-# The look of the app: white page, indigo frame and band, cool tints on number cards.
-LOOK_CSS = """
-.stApp, [data-testid="stHeader"] {background:#ffffff;}
-.probox {background:#e6e9fc; border-radius:14px; padding:1.1rem 1.3rem; margin-bottom:.6rem;}
-.probox .l {color:#4f5a8f; font-size:.85rem;} .probox .v {font-size:1.9rem; font-weight:700; color:#1d2320; line-height:1.3;}
-.probox .s {color:#6b736f; font-size:.82rem; margin-bottom:.8rem;}
-.segs {display:grid; grid-template-columns:repeat(5,1fr); gap:4px;}
-.seg {background:#fff; border-radius:6px; height:30px; display:flex; align-items:center; justify-content:center;}
-.seg span {font-size:.72rem; color:#6b736f;} .seg.on {background:#3d4fb8;} .seg.on span {color:#fff;}
-.hello, .chead {background:#2f3c96; border:none; border-radius:18px; color:#fff;}
-.hello {padding:1.5rem 1.8rem;}
-.chead {padding:1.3rem 1.6rem;}
-.hello h1, .chead h2, .chead .no b {color:#fff;}
-.hello p, .chead .sub, .chead .no {color:#c9cff3;}
-.stats div {background:rgba(255,255,255,.12); color:#c9cff3;} .stats b {color:#fff;}
-.chead .tags > span {background:rgba(255,255,255,.14); color:#fff;}
-.chead .cc {background:rgba(255,255,255,.2); color:#fff; border-color:transparent;}
-.chead .av {background:#fff !important; color:#2f3c96 !important;}
-/* number cards: one family of cool tints that sit well with indigo */
-.kpi {border-color:transparent;}
-.kpi:nth-child(3n+1) {background:#e6e9fc;}
-.kpi:nth-child(3n+2) {background:#e3eefb;}
-.kpi:nth-child(3n+3) {background:#ece7fb;}
-.kpi .l {color:#4f5a8f;}
-.kpi .ic {display:none;}
-/* depth: soft shadows instead of grey borders */
-[class*="st-key-card_"]:not([class*="st-key-card___new__"]) {border-color:#eceef6 !important;}
-[class*="st-key-card_"]:not([class*="st-key-card___new__"]), [class*="st-key-flag_"] {border-top-color:#eceef6 !important; border-right-color:#eceef6 !important;
-    border-bottom-color:#eceef6 !important;
-    box-shadow:0 1px 2px rgba(31,41,99,.04), 0 8px 24px rgba(31,41,99,.06);}
-[class*="st-key-card_"]:not([class*="st-key-card___new__"]):hover {transform:translateY(-2px);
-    box-shadow:0 2px 4px rgba(31,41,99,.06), 0 14px 32px rgba(31,41,99,.10);}
-[class*="st-key-card___new__"] {background:#f7f8fd; border-color:#c9cff3;}
-.hello, .chead {box-shadow:0 12px 30px rgba(47,60,150,.18);}
-/* sidebar on indigo */
-.brand .mark {background:#fff;} .brand .name {color:#fff;} .brand small {color:#c9cff3;}
-[data-testid="stSidebar"] a {color:#c9cff3 !important;}
-/* simulation numbers: same size and weight as the number cards */
-[data-testid="stMetricValue"] {font-size:1.45rem !important; font-weight:600; font-variant-numeric:tabular-nums;}
-[data-testid="stMetricLabel"] p {color:#4f5a8f; font-size:.82rem;}
-/* news cards */
-[class*="st-key-news_"] {background:#fff; border:1px solid #eceef6; border-radius:12px; padding:1rem 1.2rem;
-    box-shadow:0 1px 2px rgba(31,41,99,.04), 0 8px 24px rgba(31,41,99,.06);}
-.nmeta {display:flex; gap:.45rem; align-items:center; flex-wrap:wrap;}
-.ngroup {font-size:.72rem; font-weight:600; border-radius:999px; padding:.1rem .55rem; background:#e6e9fc; color:#2f3c96;}
-.nstat {font-size:.72rem; font-weight:600; border-radius:999px; padding:.1rem .55rem; background:#f1f2f6; color:#555d75;}
-.nstat.proposed, .nstat.upcoming {background:#fcf1dc; color:#8a5300;}
-.nstat.decided {background:#e3f3ea; color:#1d6b45;}
-.ndate {font-size:.78rem; color:var(--muted); margin-left:auto;}
-.ntext {color:#3d4541; margin-bottom:.6rem;}
-.nwhy {background:#f3f4fd; border-radius:10px; padding:.6rem .8rem; font-size:.9rem; color:#2c3352;}
-.nwhy b, .ndisc b {display:block; font-size:.78rem; color:#4f5a8f; margin-bottom:.2rem; font-weight:600;}
-.ndisc {padding:.6rem 0; font-size:.9rem;}
-.hnews {display:grid; grid-template-columns:90px 1fr auto; gap:1rem; align-items:center; padding:.75rem 0; border-bottom:1px solid #eceef6;}
-.hnews .t {font-weight:600; color:var(--ink);} .hnews .t a {color:var(--ink); text-decoration:none;} .hnews .t a:hover {color:#3d4fb8;} .hnews .d {color:var(--muted); font-size:.82rem;}
-.hnews .who span {display:inline-block; font-size:.76rem; background:#e6e9fc; color:#2f3c96; border-radius:999px; padding:.1rem .55rem; margin-left:.25rem;}
-.hnews .who em {font-size:.78rem; color:var(--muted); font-style:normal;}
-/* alignment: same height for labels and texts so numbers line up */
-.kpi {display:flex; flex-direction:column;}
-.kpi .l {min-height:2.5em; line-height:1.25;}
-.cdesc {min-height:4.35em; line-height:1.45;}
-.att {align-self:flex-start;}
-[class*="st-key-flag_"][class*="_top"] .ftitle {min-height:2.6em; line-height:1.3;}
-"""
-st.markdown(f"<style>{LOOK_CSS}</style>", unsafe_allow_html=True)
-AV = [("#e6e9fc", "#3d4fb8"), ("#e3eefb", "#2a62a8"), ("#ece7fb", "#6a4fb0"), ("#e2f1f4", "#22708a"), ("#f3e6f3", "#8a4386")]
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-def flag(code):
-    """Country code as a small badge (FR, LU, US...) for the HTML parts of the page."""
-    if not code or len(code) != 2:
-        return ""
-    return f'<span class="cc">{code.upper()}</span>'
-
-
-def plain(text):
-    """Lower case, no accents: so 'lea' finds 'Léa'."""
-    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if unicodedata.category(c) != "Mn")
-
-
-def asset_split(s: Statement):
-    """Two tables: money per type of account, and money per asset class."""
-    by_account, by_class = {}, {}
-    for a in s.accounts:
-        by_account[a.account_type] = by_account.get(a.account_type, 0) + a.total_value
-        if a.account_type in ("compte_courant", "livret"):
-            by_class["cash"] = by_class.get("cash", 0) + a.total_value
-            continue
-        if a.cash_value:
-            by_class["cash"] = by_class.get("cash", 0) + a.cash_value
-        for p in a.positions:
-            by_class[p.asset_class] = by_class.get(p.asset_class, 0) + p.market_value
-    return by_account, by_class
-
-
-def donut(data: dict, order: list, labels: dict, total: float, title: str, lang: str, center=None):
-    """A ring chart (donut) + a legend with name, € and %. Each category always keeps the same colour."""
-    rows = []
-    for i, key in enumerate(order):
-        v = data.get(key, 0)
-        if v > 0:
-            rows.append({"key": key, "name": labels[key][lang], "value": v, "share": v / total, "idx": i,
-                         "color": PALETTE[i], "pct": pct(v / total, lang)})
-    df = pd.DataFrame(rows)
-    base = alt.Chart(df).encode(
-        theta=alt.Theta("value:Q", stack=True),
-        order=alt.Order("idx:Q"),
-        color=alt.Color("key:N", scale=alt.Scale(domain=order, range=PALETTE[:len(order)]), legend=None),
-        tooltip=[alt.Tooltip("name:N", title=UI["slice"][lang]),
-                 alt.Tooltip("value:Q", format=",.0f", title="€"), alt.Tooltip("pct:N", title="%")],
-    )
-    ring = base.mark_arc(innerRadius=72, outerRadius=118, stroke="#ffffff", strokeWidth=2)
-    labels_ = base.mark_text(radius=136, fontSize=12, color="#333").encode(
-        text=alt.condition("datum.share >= 0.05", "pct:N", alt.value("")), color=alt.value("#333333"))
-    center = alt.Chart(pd.DataFrame([{"a": money(total, lang), "b": center or UI["total"][lang]}]))
-    c1 = center.mark_text(fontSize=18, fontWeight=600, color="#1c2321", dy=-6, font="Plus Jakarta Sans").encode(text="a:N")
-    c2 = center.mark_text(fontSize=12, color="#666", dy=14).encode(text="b:N")
-    st.markdown(f'<div class="ctitle2">{title}</div>', unsafe_allow_html=True)
-    chart = (ring + labels_ + c1 + c2).properties(height=300)
-    st.altair_chart(chart.configure(background="transparent").configure_view(stroke=None), width="stretch")
-    legend = "".join(
-        f'<tr><td><span class="sw" style="background:{r["color"]}"></span>{r["name"]}</td>'
-        f'<td class="num">{money(r["value"], lang)}</td><td class="num"><b>{r["pct"]}</b></td></tr>'
-        for r in rows)
-    st.markdown(f'<table class="legend">{legend}</table>', unsafe_allow_html=True)
-
-
-def initials(text):
-    words = [w for w in text.replace("&", " ").split() if w[:1].isalpha()]
-    return "".join(w[0] for w in words[:2]).upper() or "?"
-
-
-def kpi_cards(items, cols=None):
-    """items: (label, value, small text, warn?) -> a row of number cards. cols: fixed number of cards per row."""
-    watch = {"en": "To watch", "fr": "À surveiller", "de": "Im Blick behalten"}[lang]
-    html = "".join(f'<div class="kpi{" warn" if w else ""}"><div class="ic"></div><div class="l">{lbl}</div><div class="v{" long" if len(str(v)) > 13 else ""}">{v}</div>'
-                   f'<div class="s">{sub}</div>'
-                   + (f'<div class="att"><span class="dot"></span>{watch}</div>' if w else "") + '</div>'
-                   for lbl, v, sub, w in items)
-    style = f' style="grid-template-columns:repeat({cols},minmax(0,1fr))"' if cols else ""
-    st.markdown(f'<div class="kpis"{style}>{html}</div>', unsafe_allow_html=True)
-
-
-def set_mode(mode, pick=None):
-    """Navigation: which page to show (home, view, add, compare, about) and which client."""
-    st.session_state.mode = mode
-    st.session_state.pick = pick
-
-
-# Guided tour: (client, tab) for each step. Texts are in UI["tour"].
-TOUR = [("mercier", "overview"), ("mercier", "flags"), ("mercier", "tax"), ("mercier", "track"),
-        ("mercier", "map"), ("durand", "estate"), ("durand", "brief")]
-
-
-def tour_go(i=None):
-    """Start, move or end the guided tour. i = step index, None = end."""
-    if i is None or not 0 <= i < len(TOUR):
-        st.session_state.pop("tour", None)
-        return
-    who, tab = TOUR[i]
-    st.session_state.tour = i
-    st.session_state.next_pick = who
-    st.session_state.mode = "view"
-    st.session_state[f"tab_{who}"] = tab
-    st.session_state.nav_n = st.session_state.get("nav_n", 0) + 1  # new tab keys: the browser opens the chosen tab
-
-
-def load_samples():
-    out = {}
-    for cid in SAMPLE_ORDER:
-        d = json.loads((CLIENT_DIR / cid / "client.json").read_text())
-        d.pop("label", None)
-        out[cid] = {"data": d, "added": False, "no": FIRST_NO + len(out)}
-    return out
-
-
-def add_client(data: dict, label: str, no: int = None):
-    """Store a new client in this browser session, give it a client number, and select it."""
-    ClientFile.model_validate(data)  # refuses incomplete or wrong data
-    n = len([k for k in st.session_state.clients if k.startswith("added_")]) + 1
-    cid = f"added_{n}"
-    used = {c["no"] for c in st.session_state.clients.values()}
-    if not no or no in used:  # a new number: the next free one
-        no = max(used) + 1
-    st.session_state.clients[cid] = {"data": data, "added": True, "label": label, "no": int(no)}
-    st.session_state.next_pick = cid  # selected on the next run (a widget value can't change mid-run)
-    st.session_state.mode = "view"
-
-
-def no_of(cid):
-    """Client number, shown as 100241."""
-    return str(st.session_state.clients[cid]["no"])
-
-
-def label_of(cid, lang):
-    c = st.session_state.clients[cid]
-    if not c["added"]:
-        return SAMPLE_LABELS[cid][lang]
-    return f"{c['label']} ({UI['added'][lang]})"
-
-
-def country_fmt(lang):
-    return lambda c: "Other" if c == "Other" else country(c, lang)
-
-
-def people_inputs(prefix, lang):
-    """Simple boxes for 1 or 2 people: name, age, nationalities, residence, work country."""
-    n = st.radio(UI["household"][lang], [1, 2], horizontal=True, key=f"{prefix}_n",
-                 format_func=lambda k: {"en": ["One person", "Two people"], "fr": ["Une personne", "Deux personnes"],
-                                       "de": ["Eine Person", "Zwei Personen"]}[lang][k - 1])
-    fmt = country_fmt(lang)
-    people = []
-    for i in range(n):
-        c = st.columns([3, 1, 3, 2, 2])
-        name = c[0].text_input(f"{UI['name'][lang]} {i + 1}", key=f"{prefix}_name{i}")
-        age = c[1].number_input(UI["age"][lang], 18, 110, 45, key=f"{prefix}_age{i}")
-        nats = c[2].multiselect(UI["nationalities"][lang], COUNTRY_CHOICES, ["FR"], key=f"{prefix}_nat{i}",
-                                format_func=fmt)
-        res = c[3].selectbox(UI["residence"][lang], COUNTRY_CHOICES, key=f"{prefix}_res{i}", format_func=fmt)
-        work = c[4].selectbox(UI["work"][lang], ["None"] + COUNTRY_CHOICES, 1, key=f"{prefix}_work{i}",
-                              format_func=lambda x: UI["no_work"][lang] if x == "None" else fmt(x))
-        if name.strip():
-            people.append({"name": name.strip(), "age": int(age), "nationalities": nats or ["FR"],
-                           "country_of_residence": res, "country_of_work": None if work == "None" else work})
-    return people
-
-
-def avis_form(prefix, lang, d=None):
-    """The tax notice as a form. d = current values (to edit an existing client). Returns a builder."""
-    d = d or {}
-    h1, h2, h3 = st.columns(3)
-    sits = list(SITUATIONS)
-    situation = h1.selectbox(UI["fam_situation"][lang], sits, sits.index(d.get("situation_famille", "celibataire")),
-                             format_func=lambda x: SITUATIONS[x][lang], key=f"{prefix}_sit")
-    parts = h2.number_input(UI["parts"][lang], 1.0, 10.0, float(d.get("nombre_parts", 1.0)), 0.5, key=f"{prefix}_parts")
-    year = h3.number_input(UI["year"][lang], 2020, 2030, int(d.get("annee_revenus", 2025)), key=f"{prefix}_year")
-    st.markdown(f"**{UI['avis_section'][lang]}**")
-    vals = {}
-    cols = st.columns(4)
-    for i, (field, lbl) in enumerate(AVIS_FIELDS.items()):
-        vals[field] = cols[i % 4].number_input(lbl[lang], min_value=0.0, value=None if d.get(field) is None else float(d[field]), step=100.0,
-                                               format="%.0f", key=f"{prefix}_{field}")
-    fc = st.text_input(UI["foreign_country"][lang], d.get("pays_revenus_etrangers") or "", max_chars=2,
-                       key=f"{prefix}_fc") if vals["revenus_source_etrangere"] else ""
-
-    def build(names):
-        return AvisImpot(declarants=d.get("declarants") or names, annee_revenus=int(year),
-                         situation_famille=situation, nombre_parts=parts,
-                         pays_revenus_etrangers=(fc.upper() or None), **vals)
-    return build
-
-
-def statement_form(prefix, lang, d=None):
-    """The bank statement as two tables (accounts, then positions). Returns a builder."""
-    d = d or {}
-    st.markdown(f"**{UI['stmt_section'][lang]}**")
-    b1, b2 = st.columns(2)
-    bank = b1.text_input(UI["bank"][lang], d.get("bank_name", "Banque Exemple"), key=f"{prefix}_bank")
-    sdate = b2.text_input(UI["stmt_date"][lang], d.get("statement_date", str(pd.Timestamp.today().date())),
-                          key=f"{prefix}_date")
-    accounts = d.get("accounts") or [{"account_name": "Compte courant", "account_type": "compte_courant",
-                                      "owner": "", "opening_date": "", "total_value": 10000.0, "cash_value": 0.0}]
-    acc_df = st.data_editor(
-        pd.DataFrame([{"account": a["account_name"], "type": a["account_type"], "owner": a.get("owner") or "",
-                       "opened": a.get("opening_date") or "", "total": float(a["total_value"]),
-                       "cash": float(a.get("cash_value") or 0)} for a in accounts]),
-        key=f"{prefix}_accounts", num_rows="dynamic", width="stretch", column_config={
-            "account": st.column_config.TextColumn(UI["col_account"][lang], required=True),
-            "type": st.column_config.SelectboxColumn(UI["col_type"][lang], options=list(ACCOUNT_LABELS), required=True),
-            "owner": st.column_config.TextColumn(UI["col_owner"][lang]),
-            "opened": st.column_config.TextColumn(UI["col_open"][lang]),
-            "total": st.column_config.NumberColumn(UI["col_total"][lang], min_value=0, format="%.0f"),
-            "cash": st.column_config.NumberColumn(UI["col_cash"][lang], min_value=0, format="%.0f")})
-    st.caption(" · ".join(f"`{k}` = {v[lang]}" for k, v in ACCOUNT_LABELS.items()))
-    st.caption(UI["positions_help"][lang])
-    pos = [{"account": a["account_name"], "name": p["name"], "isin": p.get("isin") or "",
-            "asset_class": p["asset_class"], "value": float(p["market_value"]),
-            "cost": None if p.get("cost_basis") is None else float(p["cost_basis"]),
-            "sector": p.get("sector"), "market": p.get("market"), "exchange": p.get("exchange") or ""}
-           for a in accounts for p in a.get("positions", [])]
-    cols = ["account", "name", "isin", "asset_class", "value", "cost", "sector", "market", "exchange"]
-    pos_df = st.data_editor(
-        pd.DataFrame(pos, columns=cols).astype({"account": str, "name": str, "isin": str, "value": float,
-                                                "cost": float, "exchange": str}),
-        key=f"{prefix}_positions", num_rows="dynamic", width="stretch", column_config={
-            "account": st.column_config.TextColumn(UI["col_account"][lang]),
-            "name": st.column_config.TextColumn(UI["col_position"][lang]),
-            "isin": st.column_config.TextColumn("ISIN"),
-            "asset_class": st.column_config.SelectboxColumn(UI["col_class"][lang], options=list(CLASS_LABELS)),
-            "value": st.column_config.NumberColumn(UI["col_value"][lang], min_value=0, format="%.0f"),
-            "cost": st.column_config.NumberColumn(UI["col_cost"][lang], min_value=0, format="%.0f"),
-            "sector": st.column_config.SelectboxColumn(UI["col_sector"][lang], options=list(SECTORS)),
-            "market": st.column_config.SelectboxColumn(UI["col_market"][lang], options=list(MARKETS)),
-            "exchange": st.column_config.TextColumn(UI["col_exchange"][lang])})
-    st.caption(" · ".join(f"`{k}` = {v[lang]}" for k, v in CLASS_LABELS.items()))
-    acc_rows = [r for _, r in acc_df.iterrows() if str(r.get("account") or "").strip()]
-    grand_total = sum(float(r["total"] or 0) for r in acc_rows)
-    st.info(UI["computed_total"][lang].format(total=money(grand_total, lang)))
-
-    def clean(x):
-        return None if x is None or (isinstance(x, float) and pd.isna(x)) or str(x).strip() in ("", "None", "nan") \
-            else x
-
-    def build(names):
-        out = []
-        for r in acc_rows:
-            positions = [Position(name=str(p["name"]), isin=clean(p["isin"]), asset_class=clean(p["asset_class"]) or "other",
-                                  market_value=float(p["value"] or 0), cost_basis=clean(p["cost"]),
-                                  sector=clean(p["sector"]), market=clean(p["market"]), exchange=clean(p["exchange"]))
-                         for _, p in pos_df.iterrows()
-                         if str(p.get("account") or "").strip() == str(r["account"]).strip() and clean(p.get("name"))]
-            out.append(Account(account_name=str(r["account"]), account_type=r["type"],
-                               owner=str(clean(r["owner"]) or names), opening_date=clean(r["opened"]),
-                               total_value=float(r["total"] or 0), cash_value=float(r["cash"] or 0),
-                               positions=positions))
-        return Statement(bank_name=bank, client_names=d.get("client_names") or names, statement_date=sdate,
-                         accounts=out, grand_total=grand_total)
-    return build
+ui_style.apply()
 
 
 # ---------------------------------------------------------------------------
@@ -493,66 +69,6 @@ def statement_form(prefix, lang, d=None):
 if "clients" not in st.session_state:
     st.session_state.clients = load_samples()
     st.session_state.mode = "home"
-
-# ---------------------------------------------------------------------------
-# LIVE MARKET DATA (cached: prices 15 min, dividends and splits 6 hours, history and search 1 hour)
-# ---------------------------------------------------------------------------
-@st.cache_data(ttl=900, show_spinner=False)
-def cached_quote(sym):
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-    return mkt.quote(sym), datetime.now(ZoneInfo("Europe/Paris")).strftime("%H:%M")
-
-
-@st.cache_data(ttl=900, show_spinner=False)
-def cached_rate(cur):
-    return mkt.eur_rate(cur)
-
-
-@st.cache_data(ttl=21600, show_spinner=False)
-def cached_div_splits(sym):
-    return mkt.dividends_12m(sym), mkt.splits_5y(sym)
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def cached_history(sym):
-    return mkt.history(sym)
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def cached_search(text):
-    return mkt.search(text)
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def cached_official_news():
-    return livenews.official_news()
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def cached_company_news(sym):
-    return livenews.company_news(sym)
-
-
-def live_market(c):
-    """Live price, dividends and splits (in euros) for every share of the client we can find on Yahoo."""
-    out = {"prices": {}, "div": {}, "splits": {}, "time": None}
-    for a in c.statement.accounts:
-        for p in a.positions:
-            sym = mkt.YAHOO.get(p.isin)
-            if p.asset_class != "equity" or not sym:
-                continue
-            q, t_ = cached_quote(sym)
-            rate = cached_rate(q["currency"]) if q else None
-            if q and rate:
-                out["prices"][p.isin] = q["price"] * rate
-                out["time"] = t_
-            div, spl = cached_div_splits(sym)
-            if div is not None and rate:
-                out["div"][p.isin] = div * rate
-            out["splits"][p.isin] = spl
-    return out
-
 
 # ---------------------------------------------------------------------------
 # SIDEBAR: language, AI lock, search, client list
@@ -604,287 +120,20 @@ if st.session_state.mode == "view" and cid is None:
     st.session_state.mode = "home"
 
 # ===========================================================================
-# PAGE D: HOW IT WORKS (and the sources of every number)
+# PAGES WITHOUT A CLIENT (in ui/pages.py)
 # ===========================================================================
-def render_steps():
-    cols = st.columns(5)
-    for col, (title, kind, text) in zip(cols, STEPS[lang]):
-        b = '<span class="badge badge-ai">AI</span>' if kind == "ai" else '<span class="badge badge-py">Python</span>'
-        num, name = title.split(". ", 1)
-        text = text.split(". ")[0].rstrip(".") + "."
-        col.markdown(f'<div class="step"><div class="n">{num}</div><br><b>{name}</b>{b}<br>'
-                     f'<span style="color:#6b736f;font-size:.88rem">{text}</span></div>', unsafe_allow_html=True)
-
-
-def num_fr(x, lang, dec=1):
-    """12345.6 -> '12 345,6' in French and German, '12,345.6' in English."""
-    txt = f"{x:,.{dec}f}"
-    return txt if lang == "en" else txt.replace(",", " ").replace(".", ",")
-
-
-def rate_txt(x, lang):
-    """1.7 % with the right decimals: 0.017 -> '1,7 %', 0.0263 -> '2,63 %'."""
-    txt = f"{x * 100:.2f}".rstrip("0").rstrip(".")
-    return txt + "%" if lang == "en" else txt.replace(".", ",") + " %"
-
-
-def date_txt(iso, lang):
-    y, m, d = iso.split("-")
-    return f"{d}/{m}/{y}" if lang != "en" else f"{y}-{m}-{d}"
-
-
-def render_news(items, lang):
-    """News cards: what happened, why it concerns this client, what to discuss, sources."""
-    for i, n in enumerate(items):
-        with st.container(key=f"news_{n['group']}_{i}"):
-            st.markdown(f'<div class="nmeta"><span class="ngroup">{NEWS_GROUPS[n["group"]][lang]}</span>'
-                        f'<span class="nstat {n["status"]}">{NEWS_STATUS[n["status"]][lang]}</span>'
-                        f'<span class="ndate">{date_txt(n["date"], lang)}</span></div>'
-                        f'<div class="ftitle">{n["title"][lang]}</div><div class="ntext">{n["text"][lang]}</div>',
-                        unsafe_allow_html=True)
-            w1, w2 = st.columns(2, gap="large")
-            if n.get("why"):
-                w1.markdown(f'<div class="nwhy"><b>{UI["news_why"][lang]}</b>'
-                            + "".join(f"<div>{x}</div>" for x in n["why"]) + "</div>", unsafe_allow_html=True)
-            w2.markdown(f'<div class="ndisc"><b>{UI["discuss"][lang]}</b><div>{n["discuss"][lang]}</div></div>',
-                        unsafe_allow_html=True)
-            st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(f"[{source_info(u)[0]}]({u})" for u in n["sources"]))
-
-
-if st.session_state.mode == "about":
-    st.title(UI["about_title"][lang])
-    a_how, a_src = st.tabs([UI["t_how"][lang], UI["t_sources"][lang]])
-    with a_how:
-        h = HOW[lang]
-        st.subheader(h["problem_t"])
-        st.markdown(h["problem"])
-        st.subheader(h["steps_t"])
-        render_steps()
-        st.subheader(h["why_t"])
-        st.markdown(h["why"])
-        st.subheader(h["add_t"])
-        st.markdown(h["add"])
-        st.subheader(UI["rules_t"][lang])
-        st.dataframe(pd.DataFrame([(t(k, lang), when[lang], based) for k, when, based in RULES_TABLE],
-                                  columns=[UI["r_flag"][lang], UI["r_when"][lang], UI["r_based"][lang]]),
-                     hide_index=True, width="stretch")
-        st.subheader(h["limits_t"])
-        st.markdown(h["limits"])
-        st.subheader(h["built_t"])
-        st.markdown(f"Python · Claude API (Anthropic) · pdfplumber · Pydantic · Streamlit · Altair · ReportLab · "
-                    f"pytest. [{UI['code'][lang]}]({GITHUB}).")
-
-    with a_src:
-        st.caption(UI["sources_caption"][lang])
-        st.dataframe(pd.DataFrame([{"Value": str(n.value) if not isinstance(n.value, list) else "see brackets",
-                                    "Kind": n.kind, "Meaning": n.meaning, "Source": n.source, "Link": n.url or None,
-                                    "Checked": n.checked} for n in SOURCES.values()]),
-                     hide_index=True, width="stretch", column_config={"Link": st.column_config.LinkColumn()})
-        st.markdown(f"**{UI['brackets'][lang]}**")
-        brackets = SOURCES["tax_brackets_2026"].value
-        st.dataframe(pd.DataFrame([{UI["from"][lang]: money(s, lang),
-                                    UI["to"][lang]: money(brackets[i + 1][0], lang) if i + 1 < len(brackets)
-                                    else UI["above"][lang], UI["rate"][lang]: pct(r, lang)}
-                                   for i, (s, r) in enumerate(brackets)]), hide_index=True)
-        st.markdown(f"**{UI['country_table'][lang]}**")
-        st.dataframe(pd.DataFrame([{UI["country_col"][lang]: f"{c} · {country(c, lang)}",
-                                    UI["status"][lang]: UI["ready"][lang] if v["status"] == "ready"
-                                    else UI["to_research"][lang],
-                                    UI["points"][lang]: len(v.get("points", []))} for c, v in COUNTRIES.items()]),
-                     hide_index=True)
-
+_page = st.session_state.mode
+if _page == "about":
+    pages.about(lang)
     st.stop()
-
-# ===========================================================================
-# PAGE 0: HOME
-# ===========================================================================
-if st.session_state.mode == "home":
-    _all = [ClientFile(**v["data"]) for v in st.session_state.clients.values()]
-    _urg = sum(sum(f.priority == "high" for f in run_rules(c, lang)) for c in _all)
-    _lbl = {"en": ("clients", "under advice", "urgent topics"), "fr": ("clients", "de patrimoine suivi", "sujets urgents"),
-            "de": ("Kunden", "betreutes Vermögen", "dringende Themen")}[lang]
-    st.markdown(f'<div class="hello"><h1>{UI["home_hello"][lang]}</h1><p>{UI["home_hint"][lang]}</p>'
-                f'<div class="stats"><div><b>{len(_all)}</b>{_lbl[0]}</div>'
-                f'<div><b>{money(sum(c.statement.grand_total for c in _all), lang)}</b>{_lbl[1]}</div>'
-                f'<div><b>{_urg}</b>{_lbl[2]}</div></div></div>', unsafe_allow_html=True)
-    _hc, _ = st.columns([1, 3])
-    _hc.button(UI["tour_btn"][lang], icon=":material/tour:", on_click=tour_go, args=(0,), key="tour_home",
-               help=UI["tour_help"][lang], type="primary", width="stretch")
-    keys = list(st.session_state.clients)
-    per_row = 4
-    for start in range(0, len(keys) + 1, per_row):
-        cols = st.columns(per_row)
-        for col, k in zip(cols, (keys + ["__new__"])[start:start + per_row]):
-            with col:
-                with st.container(key=f"card_{k}"):
-                    if k == "__new__":
-                        st.markdown(f'<div class="cno">{UI["client_no"][lang]} {max(c["no"] for c in st.session_state.clients.values()) + 1}</div>'
-                                    f'<div class="cname">{UI["add_client"][lang]}</div>'
-                                    f'<div class="cdesc">{UI["new_card"][lang]}</div>',
-                                    unsafe_allow_html=True)
-                        st.button(UI["add_client"][lang], icon=":material/add:", key="home_add", on_click=set_mode, args=("add",),
-                                  width="stretch")
-                        continue
-                    c = ClientFile(**st.session_state.clients[k]["data"])
-                    fl = run_rules(c, lang)
-                    full = label_of(k, lang)
-                    title, _, desc = full.partition(":")
-                    urgent = sum(f.priority == "high" for f in fl)
-                    urgent_txt = (f' &nbsp;<span class="red"><span class="dot" style="background:#c2412b"></span>{urgent} '
-                                  f'{UI["urgent"][lang]}</span>') if urgent else ""
-                    _bg, _fg = AV[keys.index(k) % len(AV)]
-                    st.markdown(f'<style>.st-key-card_{k} {{--avfg:{_fg};}}</style>'
-                                f'<div class="ctop" style="--avbg:{_bg};--avfg:{_fg}"><div class="av">{initials(title)}</div>'
-                                f'<div class="cno">{UI["client_no"][lang]} {no_of(k)}</div></div>'
-                                f'<div class="cname">{title}</div><div class="cdesc">{desc.strip()}</div>'
-                                f'<div class="cnum">{money(c.statement.grand_total, lang)}</div>'
-                                f'<div class="cmeta">{UI["n_flags_txt"][lang].format(n=len(fl))}'
-                                f'{urgent_txt}</div>',
-                                unsafe_allow_html=True)
-                    st.button(UI["open"][lang], icon=":material/arrow_forward:", icon_position="right", key=f"open_{k}", on_click=set_mode, args=("view", k),
-                              width="stretch")
-    # This week's news, with the clients each one concerns.
-    st.markdown(f'<div class="section">{UI["home_news"][lang]}</div>', unsafe_allow_html=True)
-    who = {}
-    for k in keys:
-        for n in relevant_news(ClientFile(**st.session_state.clients[k]["data"]), lang):
-            who.setdefault(n["id"], []).append(label_of(k, lang).split(":")[0])
-    rows = ""
-    for n in sorted(NEWS, key=lambda x: x["date"], reverse=True)[:6]:
-        names = "".join(f"<span>{x}</span>" for x in who.get(n["id"], [])) or f'<em>{UI["news_nobody"][lang]}</em>'
-        rows += (f'<div class="hnews"><div class="d">{date_txt(n["date"], lang)}</div>'
-                 f'<div><div class="t">{n["title"][lang]}</div><div class="d">{NEWS_GROUPS[n["group"]][lang]} · '
-                 f'{source_info(n["sources"][0])[0]}</div></div><div class="who">{names}</div></div>')
-    st.markdown(rows, unsafe_allow_html=True)
+if _page == "home":
+    pages.home(lang)
     st.stop()
-
-# ===========================================================================
-# PAGE A: ADD A CLIENT (3 ways)
-# ===========================================================================
-if st.session_state.mode == "add":
-    st.subheader(UI["add_title"][lang])
-    st.caption(UI["add_intro"][lang])
-    m_upload, m_type, m_file = st.tabs([UI["m_upload"][lang], UI["m_type"][lang], UI["m_file"][lang]])
-
-    # ---- Way 1: upload the PDFs, the AI reads them -------------------------
-    with m_upload:
-        if not ai_unlocked:
-            st.warning(UI["ai_locked"][lang], icon=":material/lock:")
-        u1, u2 = st.columns(2)
-        avis_pdf = u1.file_uploader(UI["upload_avis"][lang], type="pdf", disabled=not ai_unlocked)
-        stmt_pdf = u2.file_uploader(UI["upload_stmt"][lang], type="pdf", disabled=not ai_unlocked)
-        st.markdown(UI["upload_people"][lang])
-        up_people = people_inputs("up", lang)
-        if st.button(UI["read_ai"][lang], type="primary", disabled=not ai_unlocked):
-            if not (avis_pdf and stmt_pdf):
-                st.error(UI["not_both"][lang])
-            else:
-                from engine.extractor import extract_avis, extract_statement
-                from engine.pdf_reader import read_pdf_text
-                with st.spinner(UI["reading"][lang]):
-                    try:
-                        avis = extract_avis(read_pdf_text(avis_pdf))
-                        stmt = extract_statement(read_pdf_text(stmt_pdf))
-                        people = up_people
-                        data = {"profile": {"people": people, "children": 0},
-                                "avis": avis.model_dump(), "statement": stmt.model_dump()}
-                        add_client(data, " & ".join(p["name"] for p in people) or stmt.client_names)
-                        st.rerun()
-                    except Exception as e:  # show the problem in simple words, do not crash
-                        st.error(UI["error"][lang].format(e=e))
-
-    # ---- Way 2: type the numbers (free, no AI) ------------------------------
-    with m_type:
-        name = st.text_input(UI["household_name"][lang], placeholder="Famille Dupont")
-        ty_people = people_inputs("ty", lang)
-        kids = st.number_input(UI["children"][lang], 0, 15, 0)
-        build_avis = avis_form("ty", lang)
-        build_stmt = statement_form("ty", lang)
-        if st.button(UI["save_client"][lang], type="primary"):
-            try:
-                if not ty_people:
-                    raise ValueError(UI["col_name"][lang] + "?")
-                names = " & ".join(p["name"] for p in ty_people)
-                data = {"profile": {"people": ty_people, "children": int(kids)},
-                        "avis": build_avis(names).model_dump(), "statement": build_stmt(names).model_dump()}
-                add_client(data, name.strip() or names)
-                st.rerun()
-            except Exception as e:
-                st.error(UI["error"][lang].format(e=e))
-
-    # ---- Way 3: open a client file saved before -----------------------------
-    with m_file:
-        up = st.file_uploader(UI["file_help"][lang], type="json")
-        if up and st.button(UI["open_btn"][lang], type="primary"):
-            try:
-                data = json.loads(up.getvalue())
-                lbl = data.pop("label", None)
-                no = data.pop("client_no", None)
-                names = " & ".join(p["name"] for p in data["profile"]["people"])
-                add_client(data, lbl or names, no)
-                st.rerun()
-            except Exception as e:
-                st.error(UI["error"][lang].format(e=e))
-
-    st.button(UI["back"][lang], on_click=set_mode, args=("home",))
+if _page == "add":
+    pages.add(lang, ai_unlocked)
     st.stop()
-
-# ===========================================================================
-# PAGE C: COMPARE CLIENTS
-# ===========================================================================
-if st.session_state.mode == "compare":
-    st.subheader(UI["compare"][lang])
-    st.caption(UI["compare_caption"][lang])
-    rows, mix = [], []
-    for k in st.session_state.clients:
-        c = ClientFile(**st.session_state.clients[k]["data"])
-        fl = run_rules(c, lang)
-        tot = c.statement.grand_total or 1
-        stocks_ = [p.market_value for a in c.statement.accounts for p in a.positions if p.asset_class == "equity"]
-        invested = sum(p.market_value for a in c.statement.accounts for p in a.positions
-                       if p.asset_class in ("equity", "fund"))
-        rate = marginal_rate(c.avis.revenu_imposable, c.avis.nombre_parts) if c.avis.revenu_imposable else 0
-        rows.append({UI["client_no"][lang]: no_of(k), UI["client"][lang]: label_of(k, lang).split(":")[0],
-                     UI["k_net"][lang]: wealth.net_wealth(c)["net"],
-                     UI["k_assets"][lang]: c.statement.grand_total,
-                     UI["t_profile"][lang]: suit.PROFILES[suit.profile_for(c)["level"]][lang] if c.profile.risk else "–",
-                     UI["kyc_score"][lang]: kycmod.check(c)["score"] * 100,
-                     UI["k_income"][lang]: c.avis.revenu_imposable,
-                     UI["k_tmi"][lang]: rate * 100,
-                     UI["k_cash"][lang]: total_cash(c) / tot * 100,
-                     UI["equity_share"][lang]: invested / tot * 100,
-                     UI["k_stock"][lang]: (max(stocks_) / tot * 100) if stocks_ else 0,
-                     UI["n_flags"][lang]: len(fl),
-                     UI["n_high"][lang]: sum(f.priority == "high" for f in fl)})
-        _, by_cls = asset_split(c.statement)
-        for i, key in enumerate(CLASS_ORDER):
-            if by_cls.get(key):
-                mix.append({"client": label_of(k, lang).split(":")[0], "key": key, "idx": i,
-                            "name": CLASS_LABELS[key][lang], "value": by_cls[key], "pct": pct(by_cls[key] / tot, lang)})
-    pcol = lambda lbl: st.column_config.ProgressColumn(lbl, format="%.0f%%", min_value=0, max_value=100)  # noqa: E731
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
-        UI["k_net"][lang]: st.column_config.NumberColumn(UI['k_net'][lang] + ' (€)', format="localized"),
-        UI["k_assets"][lang]: st.column_config.NumberColumn(UI['k_assets'][lang] + ' (€)', format="localized"),
-        UI["k_income"][lang]: st.column_config.NumberColumn(UI['k_income'][lang] + ' (€)', format="localized"),
-        UI["k_tmi"][lang]: st.column_config.NumberColumn(format="%.0f%%"),
-        UI["kyc_score"][lang]: pcol(UI["kyc_score"][lang]),
-        UI["k_cash"][lang]: pcol(UI["k_cash"][lang]),
-        UI["equity_share"][lang]: pcol(UI["equity_share"][lang]),
-        UI["k_stock"][lang]: pcol(UI["k_stock"][lang])})
-    st.markdown(f"**{UI['compare_mix'][lang]}**")
-    dfm = pd.DataFrame(mix)
-    bars = alt.Chart(dfm).mark_bar(stroke="#ffffff", strokeWidth=2, height=26).encode(
-        y=alt.Y("client:N", title=None, axis=alt.Axis(labelLimit=260, ticks=False, domain=False)),
-        x=alt.X("value:Q", stack="normalize", title=None, axis=alt.Axis(format="%", grid=False, tickCount=4)),
-        color=alt.Color("key:N", scale=alt.Scale(domain=CLASS_ORDER, range=PALETTE[:len(CLASS_ORDER)]),
-                        legend=None),
-        order=alt.Order("idx:Q"),
-        tooltip=[alt.Tooltip("client:N", title=UI["client"][lang]), alt.Tooltip("name:N", title=UI["slice"][lang]),
-                 alt.Tooltip("value:Q", format=",.0f", title="€"), alt.Tooltip("pct:N", title="%")])
-    st.altair_chart(bars.properties(height=60 * len(rows) + 20).configure_view(stroke=None), width="stretch")
-    st.markdown(" &nbsp; ".join(f'<span class="sw" style="background:{PALETTE[i]};display:inline-block;width:11px;'
-                                f'height:11px;border-radius:3px"></span> {CLASS_LABELS[k][lang]}'
-                                for i, k in enumerate(CLASS_ORDER) if k in set(dfm["key"])), unsafe_allow_html=True)
+if _page == "compare":
+    pages.compare(lang)
     st.stop()
 
 if cid is None:
@@ -2090,8 +1339,8 @@ with T_PRO:
             else:
                 st.caption(UI["pro_contra_none"][lang])
             st.markdown(f'<div class="section">{UI["ade_t"][lang]}</div>', unsafe_allow_html=True)
-            dec = "," if lang != "en" else "."
-            kpi_cards([(UI["ade_avg"][lang], f'{ade["avg"]:.1f}'.replace(".", dec), UI["ade_avg_sub"][lang], False),
+            _sep = "," if lang != "en" else "."
+            kpi_cards([(UI["ade_avg"][lang], f'{ade["avg"]:.1f}'.replace(".", _sep), UI["ade_avg_sub"][lang], False),
                        (UI["ade_max"][lang], str(risk_p["max_sri"]), UI["pro_result"][lang].lower(), False)], cols=2)
             kpi_cards([(UI["ade_above"][lang], pct(ade["above_share"], lang), UI["ade_above_sub"][lang], ade["above_share"] > 0.25),
                        (UI["ade_status"][lang], UI["ade_ok" if ade["fits"] else "ade_ko"][lang], UI["ade_ok_sub"][lang],
@@ -2297,18 +1546,6 @@ with T_SIM:
 
 # ---- INHERITANCE MAP ---------------------------------------------------------
 # ---- INCOME TAX: the method of a tax course, step by step ------------------
-def ledger(rows):
-    """rows: (label, amount text, style) with style "", "sub" or "tot" -> a small aligned table."""
-    body = "".join(f'<tr class="{k}"><td>{lbl}</td><td class="a">{v}</td></tr>' for lbl, v, k in rows)
-    st.markdown(f'<table class="ledger">{body}</table>', unsafe_allow_html=True)
-
-
-def dec(x, lang, d=2):
-    s = f"{x:,.{d}f}"
-    return s.replace(",", " ").replace(".", ",") if lang == "fr" else (
-        s.replace(",", "X").replace(".", ",").replace("X", ".") if lang == "de" else s)
-
-
 def step(no, i):
     title, why = UI["tx_steps"][lang][i]
     st.markdown(f'<div class="steph"><span class="stepno">{no}</span>{title}</div>', unsafe_allow_html=True)
