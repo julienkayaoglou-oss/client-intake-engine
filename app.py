@@ -26,7 +26,7 @@ from engine import simulate as sim
 from engine.report import brief_to_pdf
 from engine.rules import marginal_rate, run_rules, total_cash
 from engine.schema import Account, AvisImpot, ClientFile, ClientProfile, Person, Position, Statement
-from engine.sources import SOURCES
+from engine.sources import N, SOURCES
 from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, HOW, RULES_TABLE, SAMPLE_LABELS,
                             SITUATIONS, STEPS, UI)
 from engine.validator import run_checks
@@ -53,21 +53,79 @@ PASSWORD = os.getenv("APP_PASSWORD", "")
 
 st.markdown("""
 <style>
-.block-container {padding-top: 2rem;}
-.hero h1 {font-size: 2.1rem; margin-bottom: 0; color: #0e3d7e;}
-.hero p {color: #555; margin-top: .2rem;}
-.gold-line {height: 3px; background: #b08d57; border: none; margin: .4rem 0 1rem 0; width: 120px;}
-.person {background: #f3f5f9; border-radius: 10px; padding: .8rem 1rem; margin-bottom: .5rem;}
-.person b {font-size: 1.05rem;}
-.step {background: #f3f5f9; border-radius: 10px; padding: .9rem; height: 100%;}
-.badge {display: inline-block; padding: 1px 8px; border-radius: 8px; font-size: .75rem; font-weight: 600;}
-.badge-ai {background: #e7defc; color: #4a2fb0;}
-.badge-py {background: #dcebfc; color: #0e3d7e;}
-.legend {width: 100%; border-collapse: collapse; font-size: .9rem;}
-.legend td {padding: 3px 4px; border-bottom: 1px solid #eef0f4;}
-.legend td.num {text-align: right; white-space: nowrap; color: #333;}
-.legend .sw {display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px;
-             vertical-align: -1px;}
+.block-container {padding-top: 3.2rem; max-width: 1250px;}
+h1, h2, h3, h4 {letter-spacing: -0.01em;}
+/* brand in the sidebar */
+.brand {display:flex; align-items:center; gap:.6rem; margin:-.6rem 0 .4rem 0;}
+.brand .logo {width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,#123a73,#2a6fd6);
+              color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.05rem;}
+.brand .name {font-weight:700; color:#123a73; line-height:1.1;}
+.brand .name small {display:block; font-weight:400; color:#7a8397; font-size:.75rem;}
+/* big banners */
+.hero {background:linear-gradient(120deg,#0f2f5e 0%,#174a8f 60%,#2a6fd6 100%); color:#fff; border-radius:18px;
+       padding:2.1rem 2.2rem 1.8rem 2.2rem; margin-bottom:1.4rem; position:relative; overflow:hidden;}
+.hero:after {content:""; position:absolute; right:-80px; top:-80px; width:280px; height:280px; border-radius:50%;
+             background:rgba(255,255,255,.06);}
+.hero .kicker {text-transform:uppercase; letter-spacing:.12em; font-size:.75rem; color:#d9b779; font-weight:600;}
+.hero h1 {color:#fff; font-size:2.2rem; margin:.3rem 0 .5rem 0; padding:0; line-height:1.15;}
+.hero p {color:#dbe5f5; font-size:1.05rem; max-width:760px; margin:0;}
+.pills {margin-top:1.1rem; display:flex; flex-wrap:wrap; gap:.5rem;}
+.pill {background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); color:#fff; border-radius:999px;
+       padding:.3rem .8rem; font-size:.85rem;}
+/* client banner */
+.cbanner {background:linear-gradient(120deg,#0f2f5e 0%,#174a8f 70%,#2a6fd6 100%); color:#fff; border-radius:16px;
+          padding:1.3rem 1.6rem; display:flex; gap:1.2rem; align-items:center; margin-bottom:.4rem;}
+.avatar {width:64px; height:64px; border-radius:50%; background:#d9b779; color:#0f2f5e; font-weight:700;
+         font-size:1.4rem; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+.cbanner h2 {color:#fff; margin:0; padding:0; font-size:1.55rem;}
+.cbanner .sub {color:#dbe5f5; font-size:.95rem; margin-top:.15rem;}
+.tag {display:inline-block; background:rgba(255,255,255,.13); border-radius:999px; padding:.15rem .65rem;
+      margin:.45rem .35rem 0 0; font-size:.82rem; color:#fff;}
+/* number cards */
+.kpis {display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:.8rem; margin:.4rem 0 1.2rem 0;}
+.kpi {background:#fff; border:1px solid #e3e7ef; border-radius:14px; padding:.9rem 1rem;
+      box-shadow:0 1px 2px rgba(16,24,40,.04);}
+.kpi .l {color:#5b6477; font-size:.85rem;}
+.kpi .v {color:#123a73; font-size:1.65rem; font-weight:700; margin:.15rem 0; white-space:nowrap;}
+.kpi .s {color:#8a93a6; font-size:.78rem;}
+.kpi.warn {border-color:#f3c98b; background:#fffaf2;}
+.kpi.warn .v {color:#b45d00;}
+/* client cards on the home page */
+[class*="st-key-card_"] {background:#fff; border:1px solid #e3e7ef; border-radius:16px; padding:1.1rem 1.1rem .8rem 1.1rem;
+                          box-shadow:0 1px 3px rgba(16,24,40,.05); transition:box-shadow .2s, transform .2s; height:100%;}
+[class*="st-key-card_"]:hover {box-shadow:0 8px 24px rgba(16,24,40,.10); transform:translateY(-2px);}
+.ctitle {display:flex; gap:.7rem; align-items:center;}
+.ctitle .avatar {width:44px; height:44px; font-size:1rem;}
+.ctitle b {font-size:1.02rem; color:#1a1f2b;}
+.ctitle small {display:block; color:#6b7385; font-size:.82rem; line-height:1.25;}
+.cnum {font-size:1.45rem; font-weight:700; color:#123a73; margin:.7rem 0 0 0;}
+.cmeta {color:#6b7385; font-size:.85rem; margin-bottom:.5rem;}
+/* flag cards */
+[class*="st-key-flag_"] {background:#fff; border:1px solid #e3e7ef; border-left:6px solid #c9ced8; border-radius:12px;
+                          padding:1rem 1.2rem; box-shadow:0 1px 2px rgba(16,24,40,.04);}
+[class*="st-key-flag_high"] {border-left-color:#d64545;}
+[class*="st-key-flag_medium"] {border-left-color:#f08c00;}
+[class*="st-key-flag_low"] {border-left-color:#2f9e44;}
+.prio {display:inline-block; border-radius:6px; padding:.05rem .5rem; font-size:.72rem; font-weight:700; letter-spacing:.04em;}
+.prio.high {background:#fde8e8; color:#b42318;} .prio.medium {background:#fff1db; color:#a15c00;}
+.prio.low {background:#e5f6ea; color:#1e7a34;}
+.ftitle {font-size:1.08rem; font-weight:700; color:#1a1f2b; margin:.35rem 0 .3rem 0;}
+/* steps */
+.step {background:#f4f6fa; border-radius:14px; padding:1rem; height:100%;}
+.step .n {width:30px; height:30px; border-radius:50%; background:#123a73; color:#fff; display:inline-flex;
+          align-items:center; justify-content:center; font-weight:700; margin-bottom:.5rem;}
+.badge {display:inline-block; padding:1px 8px; border-radius:8px; font-size:.72rem; font-weight:600; margin-left:.3rem;}
+.badge-ai {background:#e7defc; color:#4a2fb0;}
+.badge-py {background:#dcebfc; color:#0e3d7e;}
+/* donut legend */
+.legend {width:100%; border-collapse:collapse; font-size:.9rem;}
+.legend td {padding:4px 4px; border-bottom:1px solid #eef0f4;}
+.legend td.num {text-align:right; white-space:nowrap; color:#333;}
+.legend .sw {display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px;}
+/* tabs: bigger, clearer */
+.stTabs [data-baseweb="tab-list"] {gap:.3rem; border-bottom:1px solid #e3e7ef;}
+.stTabs [data-baseweb="tab"] {padding:.55rem .9rem; font-size:.98rem;}
+.section {font-size:1.15rem; font-weight:700; color:#1a1f2b; margin:1.2rem 0 .5rem 0;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -132,6 +190,24 @@ def donut(data: dict, order: list, labels: dict, total: float, title: str, lang:
         f'<td class="num">{money(r["value"], lang)}</td><td class="num"><b>{r["pct"]}</b></td></tr>'
         for r in rows)
     st.markdown(f'<table class="legend">{legend}</table>', unsafe_allow_html=True)
+
+
+def initials(text):
+    words = [w for w in text.replace("&", " ").split() if w[:1].isalpha()]
+    return "".join(w[0] for w in words[:2]).upper() or "?"
+
+
+def kpi_cards(items):
+    """items: (label, value, small text, warn?) -> a row of number cards."""
+    html = "".join(f'<div class="kpi{" warn" if w else ""}"><div class="l">{lbl}</div><div class="v">{v}</div>'
+                   f'<div class="s">{sub}</div></div>' for lbl, v, sub, w in items)
+    st.markdown(f'<div class="kpis">{html}</div>', unsafe_allow_html=True)
+
+
+def set_mode(mode, pick=None):
+    """Navigation: which page to show (home, view, add, compare, about) and which client."""
+    st.session_state.mode = mode
+    st.session_state.pick = pick
 
 
 def load_samples():
@@ -283,52 +359,151 @@ def statement_form(prefix, lang, d=None):
 # ---------------------------------------------------------------------------
 if "clients" not in st.session_state:
     st.session_state.clients = load_samples()
-    st.session_state.mode = "view"
+    st.session_state.mode = "home"
 
 # ---------------------------------------------------------------------------
 # SIDEBAR: language, AI lock, search, client list
 # ---------------------------------------------------------------------------
 with st.sidebar:
+    st.markdown('<div class="brand"><div class="logo">CI</div><div class="name">Client Intake'
+                '<small>France · Luxembourg</small></div></div>', unsafe_allow_html=True)
     lang = st.segmented_control("🌐", list(LANGS), format_func=LANGS.get, default="en", key="lang",
                                 label_visibility="collapsed") or "en"
+    mode = st.session_state.mode
+    st.button(UI["nav_home"][lang], on_click=set_mode, args=("home",), width="stretch",
+              type="primary" if mode == "home" else "tertiary")
 
+    st.markdown(f"**{UI['clients'][lang]}**")
+    query = st.text_input(UI["search"][lang], placeholder="🔎 " + UI["search"][lang], label_visibility="collapsed")
+    ids = [c for c in st.session_state.clients if plain(query) in plain(label_of(c, lang))]
+    if not ids:
+        st.caption(UI["no_match"][lang])
+    if "next_pick" in st.session_state:
+        st.session_state.pick = st.session_state.pop("next_pick")
+    if st.session_state.get("pick") not in ids:
+        st.session_state.pick = None
+    cid = st.radio(UI["clients"][lang], ids, key="pick", index=None, label_visibility="collapsed",
+                   format_func=lambda c: label_of(c, lang).split(":")[0],
+                   on_change=lambda: st.session_state.update(mode="view")) if ids else None
+    st.button(UI["add_client"][lang], on_click=set_mode, args=("add",), width="stretch",
+              type="primary" if mode == "add" else "secondary")
+    st.button(UI["compare"][lang], on_click=set_mode, args=("compare",), width="stretch",
+              type="primary" if mode == "compare" else "secondary")
+    st.button(UI["nav_about"][lang], on_click=set_mode, args=("about",), width="stretch",
+              type="primary" if mode == "about" else "tertiary")
+
+    st.divider()
     ai_unlocked = HAS_KEY and not PASSWORD
     if HAS_KEY and PASSWORD:
         typed = st.text_input(UI["unlock"][lang], type="password")
         ai_unlocked = bool(typed) and hmac.compare_digest(typed, PASSWORD)
     if ai_unlocked:
         st.success(UI["ai_on"][lang], icon="✨")
-
-    st.header(UI["clients"][lang])
-    query = st.text_input(UI["search"][lang], placeholder="🔎 " + UI["search"][lang], label_visibility="collapsed")
-    ids = [c for c in st.session_state.clients if plain(query) in plain(label_of(c, lang))]
-    if not ids:
-        st.info(UI["no_match"][lang])
-    if "next_pick" in st.session_state:
-        st.session_state.pick = st.session_state.pop("next_pick")
-    if "pick" in st.session_state and st.session_state.pick not in ids and ids:
-        st.session_state.pick = ids[0]
-    cid = st.radio(UI["clients"][lang], ids, key="pick", label_visibility="collapsed",
-                   format_func=lambda c: label_of(c, lang),
-                   on_change=lambda: st.session_state.update(mode="view")) if ids else None
-
-    def go_add():
-        st.session_state.mode = "add"
-    st.button(UI["add_client"][lang], on_click=go_add, width="stretch",
-              type="primary" if st.session_state.mode == "add" else "secondary")
-
-    def go_compare():
-        st.session_state.mode = "compare"
-    st.button(UI["compare"][lang], on_click=go_compare, width="stretch",
-              type="primary" if st.session_state.mode == "compare" else "secondary")
-    if not ai_unlocked:
+    else:
         st.caption(UI["demo_note"][lang])
+    st.caption(f"[{UI['code'][lang]}]({GITHUB})")
 
-# ---------------------------------------------------------------------------
-# HEADER
-# ---------------------------------------------------------------------------
-st.markdown(f'<div class="hero"><h1>Client Intake Engine</h1><p>{UI["subtitle"][lang]}</p>'
-            f'<div class="gold-line"></div></div>', unsafe_allow_html=True)
+if st.session_state.mode == "view" and cid is None:
+    st.session_state.mode = "home"
+
+# ===========================================================================
+# PAGE D: HOW IT WORKS (and the sources of every number)
+# ===========================================================================
+def render_steps():
+    cols = st.columns(5)
+    for col, (title, kind, text) in zip(cols, STEPS[lang]):
+        b = '<span class="badge badge-ai">AI</span>' if kind == "ai" else '<span class="badge badge-py">Python</span>'
+        num, name = title.split(". ", 1)
+        text = text.split(". ")[0].rstrip(".") + "."
+        col.markdown(f'<div class="step"><div class="n">{num}</div><br><b>{name}</b>{b}<br>'
+                     f'<span style="color:#5b6477;font-size:.9rem">{text}</span></div>', unsafe_allow_html=True)
+
+
+if st.session_state.mode == "about":
+    st.title(UI["about_title"][lang])
+    a_how, a_src = st.tabs([UI["t_how"][lang], UI["t_sources"][lang]])
+    with a_how:
+        h = HOW[lang]
+        st.subheader(h["problem_t"])
+        st.markdown(h["problem"])
+        st.subheader(h["steps_t"])
+        render_steps()
+        st.subheader(h["why_t"])
+        st.markdown(h["why"])
+        st.subheader(h["add_t"])
+        st.markdown(h["add"])
+        st.subheader(UI["rules_t"][lang])
+        st.dataframe(pd.DataFrame([(t(k, lang), when[lang], based) for k, when, based in RULES_TABLE],
+                                  columns=[UI["r_flag"][lang], UI["r_when"][lang], UI["r_based"][lang]]),
+                     hide_index=True, width="stretch")
+        st.subheader(h["limits_t"])
+        st.markdown(h["limits"])
+        st.subheader(h["built_t"])
+        st.markdown(f"Python · Claude API (Anthropic) · pdfplumber · Pydantic · Streamlit · Altair · ReportLab · "
+                    f"pytest. [{UI['code'][lang]}]({GITHUB}).")
+
+    with a_src:
+        st.caption(UI["sources_caption"][lang])
+        st.dataframe(pd.DataFrame([{"Value": str(n.value) if not isinstance(n.value, list) else "see brackets",
+                                    "Kind": n.kind, "Meaning": n.meaning, "Source": n.source, "Link": n.url or None,
+                                    "Checked": n.checked} for n in SOURCES.values()]),
+                     hide_index=True, width="stretch", column_config={"Link": st.column_config.LinkColumn()})
+        st.markdown(f"**{UI['brackets'][lang]}**")
+        brackets = SOURCES["tax_brackets_2026"].value
+        st.dataframe(pd.DataFrame([{UI["from"][lang]: money(s, lang),
+                                    UI["to"][lang]: money(brackets[i + 1][0], lang) if i + 1 < len(brackets)
+                                    else UI["above"][lang], UI["rate"][lang]: pct(r, lang)}
+                                   for i, (s, r) in enumerate(brackets)]), hide_index=True)
+        st.markdown(f"**{UI['country_table'][lang]}**")
+        st.dataframe(pd.DataFrame([{UI["country_col"][lang]: f"{flag(c)} {country(c, lang)}",
+                                    UI["status"][lang]: UI["ready"][lang] if v["status"] == "ready"
+                                    else UI["to_research"][lang],
+                                    UI["points"][lang]: len(v.get("points", []))} for c, v in COUNTRIES.items()]),
+                     hide_index=True)
+
+    st.stop()
+
+# ===========================================================================
+# PAGE 0: HOME
+# ===========================================================================
+if st.session_state.mode == "home":
+    st.markdown(f'''<div class="hero"><div class="kicker">{UI["home_kicker"][lang]}</div>
+<h1>{UI["home_title"][lang]}</h1><p>{UI["home_sub"][lang]}</p>
+<div class="pills"><span class="pill">{UI["pill1"][lang]}</span><span class="pill">{UI["pill2"][lang]}</span>
+<span class="pill">{UI["pill3"][lang]}</span></div></div>''', unsafe_allow_html=True)
+    st.markdown(f'<div class="section">{UI["home_pick"][lang]}</div>', unsafe_allow_html=True)
+    keys = list(st.session_state.clients)
+    per_row = 4
+    for start in range(0, len(keys) + 1, per_row):
+        cols = st.columns(per_row)
+        for col, k in zip(cols, (keys + ["__new__"])[start:start + per_row]):
+            with col:
+                with st.container(key=f"card_{k}"):
+                    if k == "__new__":
+                        st.markdown(f'<div class="ctitle"><div class="avatar" style="background:#e8edf6;color:#123a73">'
+                                    f'+</div><div><b>{UI["add_client"][lang][2:]}</b></div></div>'
+                                    f'<div class="cmeta" style="margin-top:.8rem">{UI["new_card"][lang]}</div>',
+                                    unsafe_allow_html=True)
+                        st.button(UI["add_client"][lang], key="home_add", on_click=set_mode, args=("add",),
+                                  width="stretch")
+                        continue
+                    c = ClientFile(**st.session_state.clients[k]["data"])
+                    fl = run_rules(c, lang)
+                    full = label_of(k, lang)
+                    title, _, desc = full.partition(":")
+                    urgent = sum(f.priority == "high" for f in fl)
+                    urgent_txt = f" · 🔴 {urgent} " + UI["urgent"][lang] if urgent else ""
+                    st.markdown(f'<div class="ctitle"><div class="avatar">{initials(title)}</div><div><b>{title}</b>'
+                                f'<small>{desc.strip()}</small></div></div>'
+                                f'<div class="cnum">{money(c.statement.grand_total, lang)}</div>'
+                                f'<div class="cmeta">{UI["n_flags_txt"][lang].format(n=len(fl))}'
+                                f'{urgent_txt}</div>',
+                                unsafe_allow_html=True)
+                    st.button(f'{UI["open"][lang]} →', key=f"open_{k}", on_click=set_mode, args=("view", k),
+                              type="primary", width="stretch")
+    st.markdown(f'<div class="section">{UI["home_steps"][lang]}</div>', unsafe_allow_html=True)
+    render_steps()
+    st.stop()
 
 # ===========================================================================
 # PAGE A: ADD A CLIENT (3 ways)
@@ -397,9 +572,7 @@ if st.session_state.mode == "add":
             except Exception as e:
                 st.error(UI["error"][lang].format(e=e))
 
-    def go_back():
-        st.session_state.mode = "view"
-    st.button(UI["back"][lang], on_click=go_back)
+    st.button(UI["back"][lang], on_click=set_mode, args=("home",))
     st.stop()
 
 # ===========================================================================
@@ -466,14 +639,16 @@ base = record["data"]
 avis = AvisImpot(**base["avis"])
 statement = Statement(**base["statement"])
 
-# ---- Client form (left side): facts that are not on the documents ----------
-with st.sidebar:
-    st.header(UI["form"][lang])
+# ---- Client banner + profile form (facts that are not on the documents) -----
+title, _, desc = label_of(cid, lang).partition(":")
+banner_slot = st.empty()
+_, pop_col = st.columns([5, 1])
+with pop_col.popover(UI["edit_profile"][lang], width="stretch"):
     st.caption(UI["form_help"][lang])
     people = []
     fmt = lambda c: f"{flag(c)} {country(c, lang)}" if c != "Other" else "🌍 Other"  # noqa: E731
     for i, d in enumerate(base["profile"]["people"]):
-        with st.expander(f"👤 {d['name']}", expanded=True):
+        with st.container(border=True):
             name = st.text_input(UI["name"][lang], d["name"], key=f"{cid}n{i}")
             age = st.number_input(UI["age"][lang], 18, 110, d["age"], key=f"{cid}a{i}")
             choices = COUNTRY_CHOICES + [c for c in d["nationalities"] if c not in COUNTRY_CHOICES]
@@ -491,8 +666,6 @@ with st.sidebar:
             people.append(Person(name=name, age=age, nationalities=nats, country_of_residence=res,
                                  country_of_work=None if work == "None" else work))
     children = st.number_input(UI["children"][lang], 0, 15, base["profile"]["children"], key=f"{cid}kids")
-    st.divider()
-    st.markdown(f"[{UI['code'][lang]}]({GITHUB})")
 
 profile = ClientProfile(people=people, children=children)
 client = ClientFile(profile=profile, avis=avis, statement=statement)
@@ -506,54 +679,60 @@ top_stock = max(stocks, key=lambda x: x[1]) if stocks else None
 per_room = (avis.plafond_per_declarant1 or 0) + (avis.plafond_per_declarant2 or 0)
 n_ok = sum(c.passed for c in checks)
 
-st.markdown(f"### {label_of(cid, lang)}")
+tags = []
+for p in people:
+    tags.append(f'{p.name.split()[0]}, {p.age} {UI["years"][lang]} {" ".join(flag(c) for c in p.nationalities)}')
+    if p.country_of_work and p.country_of_work != p.country_of_residence:
+        tags.append(f'💼 {country(p.country_of_work, lang)} {flag(p.country_of_work)}')
+family = UI["couple"][lang] if avis.situation_famille == "marie_pacse" else SITUATIONS[avis.situation_famille][lang]
+tags.append(f'{family} · {children} {UI["children"][lang].lower()} · {avis.nombre_parts:g} {UI["tax_parts"][lang]}')
+banner_slot.markdown(f'''<div class="cbanner"><div class="avatar">{initials(title)}</div><div>
+<h2>{title}</h2><div class="sub">{desc.strip()}</div>
+<div>{"".join(f'<span class="tag">{x}</span>' for x in tags)}</div></div></div>''', unsafe_allow_html=True)
+
 tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_portfolio"][lang],
-                UI["t_sim"][lang], UI["t_brief"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})",
-                UI["t_data"][lang], UI["t_sources"][lang], UI["t_how"][lang]])
-T_OVERVIEW, T_FLAGS, T_PORTFOLIO, T_SIM, T_BRIEF, T_CHECKS, T_DATA, T_SOURCES, T_HOW = tabs
+                UI["t_sim"][lang], UI["t_brief"][lang], UI["t_file"][lang]])
+T_OVERVIEW, T_FLAGS, T_PORTFOLIO, T_SIM, T_BRIEF, T_FILE = tabs
+with T_FILE:
+    T_DATA, T_CHECKS, T_UPDATE = st.tabs([UI["t_docs"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})",
+                                          UI["t_update"][lang]])
 
 # ---- 1. OVERVIEW ----------------------------------------------------------
 with T_OVERVIEW:
-    st.subheader(UI["household"][lang])
-    cols = st.columns(len(people) + 1)
-    for col, p in zip(cols, people):
-        nat = " ".join(flag(c) for c in p.nationalities)
-        work = (f"{flag(p.country_of_work)} {country(p.country_of_work, lang)}"
-                if p.country_of_work else UI["no_work"][lang])
-        col.markdown(f'<div class="person"><b>{p.name}</b><br>{p.age} {UI["years"][lang]} · {nat}<br>'
-                     f'{UI["lives_in"][lang]} {flag(p.country_of_residence)} '
-                     f'{country(p.country_of_residence, lang)}<br>{UI["works_in"][lang]} {work}</div>', unsafe_allow_html=True)
-    family = UI["couple"][lang] if avis.situation_famille == "marie_pacse" else SITUATIONS[avis.situation_famille][lang]
-    cols[-1].markdown(f'<div class="person"><b>{UI["family"][lang]}</b><br>{family}, {children} '
-                      f'{UI["children"][lang].lower()}<br>{avis.nombre_parts:g} {UI["tax_parts"][lang]}</div>',
-                      unsafe_allow_html=True)
+    cash_share = cash / total
+    stock_share = top_stock[1] / total if top_stock else 0
+    kpi_cards([
+        (UI["k_assets"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang], False),
+        (f"{UI['k_income'][lang]} {avis.annee_revenus}", money(avis.revenu_imposable, lang), UI["kpi_income_sub"][lang], False),
+        (UI["k_tmi"][lang], pct(tmi, lang) if tmi is not None else "-", UI["kpi_tmi_sub"][lang], False),
+        (UI["k_per"][lang], money(per_room, lang), UI["kpi_per_sub"][lang], False),
+        (UI["k_cash"][lang], pct(cash_share, lang), UI["kpi_cash_sub"][lang], cash_share > N("cash_limit")),
+        (UI["k_stock"][lang], pct(stock_share, lang) if top_stock else "-",
+         top_stock[0] if top_stock else UI["no_stock"][lang], stock_share > N("single_stock_limit")),
+    ])
 
-    st.subheader(UI["key_numbers"][lang])
-    k = st.columns(3) + st.columns(3)
-    k[0].metric(UI["k_assets"][lang], money(statement.grand_total, lang))
-    k[1].metric(f"{UI['k_income'][lang]} {avis.annee_revenus}", money(avis.revenu_imposable, lang))
-    k[2].metric(UI["k_tmi"][lang], pct(tmi, lang) if tmi is not None else "-", help=UI["k_tmi_help"][lang])
-    k[3].metric(UI["k_per"][lang], money(per_room, lang), help=UI["k_per_help"][lang])
-    k[4].metric(UI["k_cash"][lang], pct(cash / total, lang), help=UI["k_cash_help"][lang])
-    k[5].metric(UI["k_stock"][lang], pct(top_stock[1] / total, lang) if top_stock else "-",
-                help=f"{top_stock[0]}: {money(top_stock[1], lang)}" if top_stock else UI["no_stock"][lang])
+    st.markdown(f'<div class="section">{UI["top_topics"][lang]}</div>', unsafe_allow_html=True)
+    if not flags:
+        st.caption(UI["no_flags"][lang])
+    tcols = st.columns(3)
+    for col, (i, f) in zip(tcols, enumerate(flags[:3])):
+        with col:
+            with st.container(key=f"flag_{f.priority}_top{i}", height="stretch"):
+                st.markdown(f'<span class="prio {f.priority}">{UI[f.priority.upper()][lang]}</span>'
+                            f'<div class="ftitle">{f.title}</div>', unsafe_allow_html=True)
+                st.caption(f.reason)
+    if len(flags) > 3:
+        st.caption(UI["more_flags"][lang].format(n=len(flags) - 3))
 
     by_account, by_class = asset_split(statement)
+    st.write("")
     c1, _, c2 = st.columns([10, 1, 10])
     with c1:
         donut(by_account, ACCOUNT_ORDER, ACCOUNT_LABELS, statement.grand_total, UI["chart_accounts"][lang], lang)
     with c2:
         donut(by_class, CLASS_ORDER, CLASS_LABELS, statement.grand_total, UI["chart_classes"][lang], lang)
 
-    st.subheader(UI["top_topics"][lang])
-    icons = {"high": "🔴", "medium": "🟠", "low": "🟢"}
-    for f in flags[:3]:
-        st.markdown(f"{icons[f.priority]} **{f.title}**: {f.reason}")
-    if len(flags) > 3:
-        st.caption(UI["more_flags"][lang].format(n=len(flags) - 3))
-    if not flags:
-        st.caption(UI["no_flags"][lang])
-
+    st.write("")
     save = {"label": record.get("label") or SAMPLE_LABELS.get(cid, {}).get("en"), **client.model_dump()}
     st.download_button(UI["save_file"][lang], json.dumps(save, ensure_ascii=False, indent=2),
                        f"client_{cid}.json", "application/json")
@@ -561,24 +740,23 @@ with T_OVERVIEW:
 # ---- 2. FLAGS ---------------------------------------------------------------
 with T_FLAGS:
     st.caption(UI["flags_caption"][lang])
-    badge = {"high": f":red-background[**{UI['HIGH'][lang]}**]",
-             "medium": f":orange-background[**{UI['MEDIUM'][lang]}**]",
-             "low": f":green-background[**{UI['LOW'][lang]}**]"}
     if not flags:
         st.info(UI["no_flags"][lang])
-    for f in flags:
-        with st.container(border=True):
-            st.markdown(f"{badge[f.priority]} &nbsp; **{f.title}**")
-            st.markdown(f"**{UI['why'][lang]}:** {f.reason}")
-            st.markdown(f"**{UI['discuss'][lang]}:**  \n{f.talking_point}")
+    for i, f in enumerate(flags):
+        with st.container(key=f"flag_{f.priority}_{i}"):
+            st.markdown(f'<span class="prio {f.priority}">{UI[f.priority.upper()][lang]}</span>'
+                        f'<div class="ftitle">{f.title}</div>', unsafe_allow_html=True)
+            w1, w2 = st.columns([2, 3], gap="large")
+            w1.markdown(f"**{UI['why'][lang]}**  \n{f.reason}")
+            w2.markdown(f"**{UI['discuss'][lang]}**  \n{f.talking_point}")
             refs = []
-            for s in f.sources:
-                if s in SOURCES:
-                    n = SOURCES[s]
+            for src in f.sources:
+                if src in SOURCES:
+                    n = SOURCES[src]
                     refs.append(f"[{n.source}]({n.url})" if n.url else f"{n.source} *({n.kind})*")
                 else:
-                    refs.append(f"[{s.split('/')[2]}]({s})")
-            st.caption(f"{UI['sources_lbl'][lang]}: " + " · ".join(dict.fromkeys(refs)))
+                    refs.append(f"[{src.split('/')[2]}]({src})")
+            st.caption("📚 " + " · ".join(dict.fromkeys(refs)))
     st.caption(UI["not_shown"][lang])
 
 # ---- 3. BRIEF ---------------------------------------------------------------
@@ -648,51 +826,6 @@ with T_DATA:
                              UI["col_value"][lang]: a.total_value if not a.positions else a.cash_value,
                              UI["col_cost"][lang]: None})
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-
-# ---- 6. SOURCES -------------------------------------------------------------
-with T_SOURCES:
-    st.caption(UI["sources_caption"][lang])
-    st.dataframe(pd.DataFrame([{"Value": str(n.value) if not isinstance(n.value, list) else "see brackets",
-                                "Kind": n.kind, "Meaning": n.meaning, "Source": n.source, "Link": n.url or None,
-                                "Checked": n.checked} for n in SOURCES.values()]),
-                 hide_index=True, width="stretch", column_config={"Link": st.column_config.LinkColumn()})
-    st.markdown(f"**{UI['brackets'][lang]}**")
-    brackets = SOURCES["tax_brackets_2026"].value
-    st.dataframe(pd.DataFrame([{UI["from"][lang]: money(s, lang),
-                                UI["to"][lang]: money(brackets[i + 1][0], lang) if i + 1 < len(brackets)
-                                else UI["above"][lang], UI["rate"][lang]: pct(r, lang)}
-                               for i, (s, r) in enumerate(brackets)]), hide_index=True)
-    st.markdown(f"**{UI['country_table'][lang]}**")
-    st.dataframe(pd.DataFrame([{UI["country_col"][lang]: f"{flag(c)} {country(c, lang)}",
-                                UI["status"][lang]: UI["ready"][lang] if v["status"] == "ready"
-                                else UI["to_research"][lang],
-                                UI["points"][lang]: len(v.get("points", []))} for c, v in COUNTRIES.items()]),
-                 hide_index=True)
-
-# ---- 7. HOW IT WORKS --------------------------------------------------------
-with T_HOW:
-    h = HOW[lang]
-    st.subheader(h["problem_t"])
-    st.markdown(h["problem"])
-    st.subheader(h["steps_t"])
-    cols = st.columns(5)
-    for col, (title, kind, text) in zip(cols, STEPS[lang]):
-        b = '<span class="badge badge-ai">AI</span>' if kind == "ai" else '<span class="badge badge-py">Python</span>'
-        text = text.format(checks=f"{n_ok}/{len(checks)}", flags=len(flags))
-        col.markdown(f'<div class="step"><b>{title}</b> {b}<br><br>{text}</div>', unsafe_allow_html=True)
-    st.subheader(h["why_t"])
-    st.markdown(h["why"])
-    st.subheader(h["add_t"])
-    st.markdown(h["add"])
-    st.subheader(UI["rules_t"][lang])
-    st.dataframe(pd.DataFrame([(t(k, lang), when[lang], based) for k, when, based in RULES_TABLE],
-                              columns=[UI["r_flag"][lang], UI["r_when"][lang], UI["r_based"][lang]]),
-                 hide_index=True, width="stretch")
-    st.subheader(h["limits_t"])
-    st.markdown(h["limits"])
-    st.subheader(h["built_t"])
-    st.markdown(f"Python · Claude API (Anthropic) · pdfplumber · Pydantic · Streamlit · Altair · ReportLab · "
-                f"pytest. [{UI['code'][lang]}]({GITHUB}).")
 
 # ---- PORTFOLIO --------------------------------------------------------------
 with T_PORTFOLIO:
@@ -820,8 +953,7 @@ with T_SIM:
         st.markdown("\n".join(lines) or "-")
 
 # ---- UPDATE THE DOCUMENTS OF THIS CLIENT ------------------------------------
-with T_DATA:
-    st.divider()
+with T_UPDATE:
     st.markdown(f"#### {UI['update_t'][lang]}")
     st.caption(UI["update_help"][lang])
 
