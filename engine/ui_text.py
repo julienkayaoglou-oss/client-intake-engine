@@ -605,3 +605,12 @@ UI.update({
     "home_kicker": {"en": "For private bankers in France and Luxembourg", "fr": "Pour les banquiers privés en France et au Luxembourg",
                     "de": "Für Private Banker in Frankreich und Luxemburg"},
 })
+
+# ---------------------------------------------------------------------------
+# Round 8: calm, clean home page
+# ---------------------------------------------------------------------------
+UI.update({
+    "home_hello": {"en": "Your clients", "fr": "Vos clients", "de": "Ihre Kunden"},
+    "home_hint": {"en": "Open a client to prepare the meeting.", "fr": "Ouvrez un client pour préparer le rendez-vous.",
+                  "de": "Kunden öffnen, um das Gespräch vorzubereiten."},
+})

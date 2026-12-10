@@ -27,7 +27,7 @@ from engine.report import brief_to_pdf
 from engine.rules import marginal_rate, run_rules, total_cash
 from engine.schema import Account, AvisImpot, ClientFile, ClientProfile, Person, Position, Statement
 from engine.sources import N, SOURCES
-from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, FACTS, HOME_TITLE, HOW, ILLU, RULES_TABLE, SAMPLE_LABELS,
+from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, HOW, RULES_TABLE, SAMPLE_LABELS,
                             SITUATIONS, STEPS, UI)
 from engine.validator import run_checks
 
@@ -54,112 +54,72 @@ PASSWORD = os.getenv("APP_PASSWORD", "")
 
 st.markdown("""
 <style>
-:root {--ink:#17201c; --muted:#69716c; --line:#e6e2d8; --card:#ffffff; --green:#0f6b54; --mint:#e2f3ec;
-       --coral:#ef6f4f; --peach:#fde9e1; --sun:#f5b83d; --sand:#fbf1da; --sky:#e4eefb; --lilac:#eee8f8;
-       --red:#c2412b; --amber:#b86e00; --okgreen:#2e7d46; --display:"Bricolage Grotesque",sans-serif;}
-.block-container {padding-top: 3rem; max-width: 1220px;}
-h1, h2, h3, h4 {font-weight: 700; letter-spacing: -0.02em; color: var(--ink);}
-.cc {font-family:"IBM Plex Mono",monospace; font-size:.7rem; background:var(--mint); color:var(--green);
-     border-radius:5px; padding:.05rem .3rem; margin-left:.2rem;}
+/* One font, one accent colour, lots of white space. */
+:root {--ink:#1d2320; --muted:#6b736f; --line:#e7e9e6; --soft:#f5f6f4; --green:#16775c; --mint:#eaf4ef;
+       --red:#c0392b; --redbg:#fbeceA; --amber:#a86400; --amberbg:#fbf3e3; --okgreen:#2e7d46;
+       --font:"Plus Jakarta Sans",sans-serif;}
+.block-container {padding-top: 2.6rem; max-width: 1180px;}
+h1, h2, h3, h4 {font-family:var(--font); font-weight:600; letter-spacing:-0.015em; color:var(--ink);}
+.cc {font-size:.68rem; font-weight:600; background:var(--soft); color:var(--muted); border:1px solid var(--line);
+     border-radius:4px; padding:0 .28rem; margin-left:.2rem;}
 .red {color: var(--red); font-weight:500;}
 /* sidebar brand */
-.brand {display:flex; align-items:center; gap:.55rem; margin:-.8rem 0 1rem 0;}
-.brand .mark {width:34px; height:34px; border-radius:10px; background:var(--green); position:relative; flex-shrink:0;}
-.brand .mark:after {content:""; position:absolute; width:12px; height:12px; border-radius:50%; background:var(--sun);
-                    right:-3px; top:-3px; border:2px solid #f3f1eb;}
-.brand .name {font-family:var(--display); font-size:1.3rem; font-weight:700; color:var(--ink); line-height:1;}
-.brand small {display:block; color:var(--muted); font-size:.76rem; font-family:"DM Sans",sans-serif; font-weight:400;
-              margin-top:.2rem;}
-/* home hero */
-.hero {display:grid; grid-template-columns: 1.25fr 1fr; gap:2rem; align-items:center; background:var(--mint);
-       border-radius:24px; padding:2.4rem 2.4rem; margin-bottom:1.8rem; position:relative; overflow:hidden;}
-.hero:before {content:""; position:absolute; width:260px; height:260px; border-radius:50%; background:var(--sun);
-              opacity:.25; right:-70px; bottom:-90px;}
-.hero .kicker {display:inline-block; background:#fff; color:var(--green); font-weight:500; font-size:.82rem;
-               border-radius:999px; padding:.25rem .75rem;}
-.hero h1 {font-family:var(--display); font-size:2.6rem; line-height:1.05; margin:.8rem 0 .8rem 0; padding:0;}
-.hero h1 em {font-style:normal; color:var(--green); background:linear-gradient(transparent 62%, rgba(245,184,61,.55) 62%);}
-.hero p {color:#36403b; font-size:1.06rem; margin:0; max-width:560px;}
-.facts {display:flex; gap:.5rem; margin-top:1.2rem; flex-wrap:wrap;}
-.facts div {background:#fff; border-radius:999px; padding:.35rem .8rem; font-size:.86rem; color:#36403b;}
-.facts b {color:var(--green);}
-/* illustration: documents -> note */
-.illu {position:relative; height:230px;}
-.doc {position:absolute; background:#fff; border-radius:14px; box-shadow:0 10px 30px rgba(15,107,84,.12);
-      padding:.8rem .9rem; width:170px; font-size:.78rem; color:var(--muted);}
-.doc b {display:block; font-family:var(--display); color:var(--ink); font-size:.95rem; margin-bottom:.45rem;}
-.doc i {display:block; height:7px; border-radius:4px; background:#eeeae1; margin:.35rem 0;}
-.doc.d1 {left:0; top:10px; transform:rotate(-5deg);}
-.doc.d2 {left:60px; top:95px; transform:rotate(3deg);}
-.doc.note {right:0; top:35px; width:190px; border:2px solid var(--green);}
-.doc.note .chip {display:inline-block; border-radius:6px; padding:.05rem .4rem; font-size:.72rem; margin:.15rem .2rem 0 0;}
-.arrow {position:absolute; left:235px; top:100px; font-family:var(--display); font-size:2rem; color:var(--coral);}
+.brand {display:flex; align-items:center; gap:.6rem; margin:-.8rem 0 1.1rem 0;}
+.brand .mark {width:30px; height:30px; border-radius:8px; background:var(--green); flex-shrink:0;}
+.brand .name {font-size:1.05rem; font-weight:600; color:var(--ink); line-height:1.1;}
+.brand small {display:block; color:var(--muted); font-size:.74rem; font-weight:400; margin-top:.1rem;}
+/* home */
+.hello {margin:0 0 1.4rem 0;}
+.hello h1 {font-size:1.9rem; font-weight:600; margin:0; padding:0;}
+.hello p {color:var(--muted); margin:.25rem 0 0 0;}
 /* client header */
-.chead {display:flex; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--line);
-        border-radius:20px; padding:1.2rem 1.5rem; margin-bottom:.5rem; position:relative; overflow:hidden;}
-.chead:before {content:""; position:absolute; left:0; top:0; bottom:0; width:8px; background:var(--accent, var(--green));}
-.chead h2 {font-family:var(--display); font-size:1.9rem; margin:0; padding:0;}
-.chead .sub {color:var(--muted); margin-top:.1rem;}
-.chead .no {text-align:right; background:var(--sand); border-radius:14px; padding:.5rem .9rem; color:var(--muted); font-size:.78rem;}
-.chead .no b {display:block; font-family:"IBM Plex Mono",monospace; font-size:1.1rem; color:var(--ink); font-weight:500;}
-.tags {margin-top:.6rem; display:flex; gap:.4rem; flex-wrap:wrap;}
-.tags > span {background:#f4f2ec; border-radius:999px; padding:.2rem .7rem; font-size:.86rem; color:#36403b;}
+.chead {display:flex; justify-content:space-between; align-items:flex-start; padding:.2rem 0 1rem 0;
+        border-bottom:1px solid var(--line); margin-bottom:.6rem;}
+.chead h2 {font-size:1.75rem; font-weight:600; margin:0; padding:0;}
+.chead .sub {color:var(--muted); margin-top:.15rem;}
+.chead .no {text-align:right; color:var(--muted); font-size:.76rem;}
+.chead .no b {display:block; font-size:1.05rem; color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums;}
+.tags {margin-top:.7rem; display:flex; gap:.4rem; flex-wrap:wrap;}
+.tags > span {background:var(--soft); border-radius:999px; padding:.15rem .65rem; font-size:.84rem; color:#3d4541;}
 /* number cards */
 .kpis {display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem; margin:.7rem 0 1.4rem 0;}
-.kpi {border-radius:18px; padding:1rem 1.05rem; background:var(--card); border:1px solid var(--line);}
-.kpi:nth-child(1) {background:var(--mint); border-color:transparent;}
-.kpi:nth-child(2) {background:var(--sky); border-color:transparent;}
-.kpi:nth-child(3) {background:var(--lilac); border-color:transparent;}
-.kpi:nth-child(4) {background:var(--sand); border-color:transparent;}
-.kpi .l {color:#4d5651; font-size:.84rem; font-weight:500;}
-.kpi .v {font-family:var(--display); color:var(--ink); font-size:1.55rem; font-weight:700; margin:.2rem 0 .1rem 0;
-         white-space:nowrap; letter-spacing:-.02em;}
-.kpi .s {color:var(--muted); font-size:.8rem;}
-.kpi.warn {background:var(--peach); border-color:transparent;}
+.kpi {border-radius:12px; padding:.95rem 1rem; background:#fff; border:1px solid var(--line);}
+.kpi .l {color:var(--muted); font-size:.82rem; font-weight:500;}
+.kpi .v {color:var(--ink); font-size:1.45rem; font-weight:600; margin:.25rem 0 .1rem 0; white-space:nowrap;
+         letter-spacing:-.01em; font-variant-numeric:tabular-nums;}
+.kpi .s {color:var(--muted); font-size:.78rem;}
 .kpi.warn .v {color:var(--red);}
 /* client cards on the home page */
-[class*="st-key-card_"] {background:var(--card); border:1px solid var(--line); border-radius:20px;
-                          padding:1.1rem 1.15rem 1rem 1.15rem; height:100%; transition:transform .18s, box-shadow .18s;}
-[class*="st-key-card_"]:hover {transform:translateY(-3px); box-shadow:0 14px 30px rgba(23,32,28,.08);}
-[class*="st-key-card___new__"] {background:transparent; border:2px dashed #d5d0c3;}
-.cno {display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:.74rem; color:var(--green);
-      background:var(--mint); border-radius:6px; padding:.1rem .45rem;}
-.cname {font-family:var(--display); font-size:1.28rem; font-weight:700; color:var(--ink); margin:.55rem 0 .1rem 0;
-        letter-spacing:-.01em;}
-.cdesc {color:var(--muted); font-size:.88rem; min-height:2.7em;}
-.cnum {font-family:var(--display); font-size:1.55rem; font-weight:700; color:var(--ink); margin:.7rem 0 0 0;}
-.cmeta {color:var(--muted); font-size:.85rem; margin-bottom:.7rem;}
-.dot {display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:.3rem;}
+[class*="st-key-card_"] {background:#fff; border:1px solid var(--line); border-radius:14px;
+                          padding:1.1rem 1.1rem 1rem 1.1rem; height:100%; transition:border-color .15s, box-shadow .15s;}
+[class*="st-key-card_"]:hover {border-color:#cfd6d2; box-shadow:0 6px 18px rgba(29,35,32,.06);}
+[class*="st-key-card___new__"] {background:var(--soft); border:1px dashed #d3d8d4;}
+.cno {font-size:.74rem; color:var(--muted); font-variant-numeric:tabular-nums;}
+.cname {font-size:1.1rem; font-weight:600; color:var(--ink); margin:.35rem 0 .1rem 0;}
+.cdesc {color:var(--muted); font-size:.86rem; min-height:2.7em;}
+.cnum {font-size:1.35rem; font-weight:600; color:var(--ink); margin:.8rem 0 0 0; font-variant-numeric:tabular-nums;}
+.cmeta {color:var(--muted); font-size:.84rem; margin-bottom:.8rem;}
+.dot {display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:.3rem; vertical-align:1px;}
 /* flag cards */
-[class*="st-key-flag_"] {background:var(--card); border:1px solid var(--line); border-radius:18px; padding:1rem 1.2rem;}
-.prio {display:inline-block; font-size:.74rem; font-weight:700; border-radius:999px; padding:.15rem .6rem;}
-.prio.high {background:var(--peach); color:var(--red);} .prio.medium {background:var(--sand); color:var(--amber);}
+[class*="st-key-flag_"] {background:#fff; border:1px solid var(--line); border-radius:12px; padding:1rem 1.2rem;}
+.prio {display:inline-block; font-size:.72rem; font-weight:600; border-radius:999px; padding:.1rem .55rem;}
+.prio.high {background:var(--redbg); color:var(--red);} .prio.medium {background:var(--amberbg); color:var(--amber);}
 .prio.low {background:var(--mint); color:var(--okgreen);}
-.ftitle {font-family:var(--display); font-size:1.15rem; font-weight:700; color:var(--ink); margin:.45rem 0 .3rem 0;
-         letter-spacing:-.01em;}
+.ftitle {font-size:1.08rem; font-weight:600; color:var(--ink); margin:.45rem 0 .3rem 0;}
 /* steps */
-.step {background:var(--card); border:1px solid var(--line); border-radius:18px; padding:1rem; height:100%;}
-.step .n {width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center;
-          font-family:var(--display); font-weight:700; background:var(--mint); color:var(--green);}
-.step:nth-child(even) .n {background:var(--sand); color:var(--amber);}
-.step b {display:block; margin:.6rem 0 .2rem 0; font-family:var(--display); font-size:1.05rem;}
-.badge {display:inline-block; padding:.05rem .45rem; font-size:.68rem; font-weight:700; border-radius:6px; margin-left:.35rem;
-        vertical-align:2px; font-family:"DM Sans",sans-serif;}
-.badge-ai {background:var(--peach); color:var(--red);} .badge-py {background:var(--sky); color:#2a5ea8;}
+.step {border:1px solid var(--line); border-radius:12px; padding:1rem; height:100%;}
+.step .n {width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+          font-size:.85rem; font-weight:600; background:var(--mint); color:var(--green);}
+.step b {display:block; margin:.5rem 0 .2rem 0; font-size:1rem; font-weight:600;}
+.badge {display:inline-block; padding:0 .4rem; font-size:.66rem; font-weight:600; border-radius:4px; margin-left:.35rem;
+        vertical-align:2px; background:var(--soft); color:var(--muted); border:1px solid var(--line);}
 /* donut legend */
-.legend {width:100%; border-collapse:collapse; font-size:.9rem;}
-.legend td {padding:6px 4px; border-bottom:1px solid #efece4;}
+.legend {width:100%; border-collapse:collapse; font-size:.88rem;}
+.legend td {padding:6px 4px; border-bottom:1px solid #f0f1ef;}
 .legend td.num {text-align:right; white-space:nowrap; color:#333; font-variant-numeric:tabular-nums;}
-.legend .sw {display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px; vertical-align:-1px;}
-/* tabs as soft pills */
-.stTabs [data-baseweb="tab-list"] {gap:.35rem; border-bottom:none; background:#f2f0ea; border-radius:14px; padding:.3rem;
-                                   width:fit-content;}
-.stTabs [data-baseweb="tab"] {padding:.45rem .95rem; border-radius:10px; font-size:.95rem; height:auto;}
-.stTabs [aria-selected="true"] {background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.08);}
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {display:none;}
-.ctitle2 {font-family:var(--display); font-size:1.1rem; font-weight:700; color:var(--ink);}
-.section {font-family:var(--display); font-size:1.4rem; font-weight:700; color:var(--ink); margin:1.4rem 0 .7rem 0;
-          letter-spacing:-.015em;}
+.legend .sw {display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:0;}
+.ctitle2 {font-size:1rem; font-weight:600; color:var(--ink);}
+.section {font-size:1.15rem; font-weight:600; color:var(--ink); margin:1.6rem 0 .7rem 0;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -214,7 +174,7 @@ def donut(data: dict, order: list, labels: dict, total: float, title: str, lang:
     labels_ = base.mark_text(radius=136, fontSize=12, color="#333").encode(
         text=alt.condition("datum.share >= 0.05", "pct:N", alt.value("")), color=alt.value("#333333"))
     center = alt.Chart(pd.DataFrame([{"a": money(total, lang), "b": center or UI["total"][lang]}]))
-    c1 = center.mark_text(fontSize=19, fontWeight="bold", color="#1c2321", dy=-6, font="Bricolage Grotesque").encode(text="a:N")
+    c1 = center.mark_text(fontSize=18, fontWeight=600, color="#1c2321", dy=-6, font="Plus Jakarta Sans").encode(text="a:N")
     c2 = center.mark_text(fontSize=12, color="#666", dy=14).encode(text="b:N")
     st.markdown(f'<div class="ctitle2">{title}</div>', unsafe_allow_html=True)
     chart = (ring + labels_ + c1 + c2).properties(height=300)
@@ -459,7 +419,7 @@ def render_steps():
         num, name = title.split(". ", 1)
         text = text.split(". ")[0].rstrip(".") + "."
         col.markdown(f'<div class="step"><div class="n">{num}</div><br><b>{name}</b>{b}<br>'
-                     f'<span style="color:#5b6477;font-size:.9rem">{text}</span></div>', unsafe_allow_html=True)
+                     f'<span style="color:#6b736f;font-size:.88rem">{text}</span></div>', unsafe_allow_html=True)
 
 
 if st.session_state.mode == "about":
@@ -510,19 +470,8 @@ if st.session_state.mode == "about":
 # PAGE 0: HOME
 # ===========================================================================
 if st.session_state.mode == "home":
-    d1, d2, d3 = ILLU[lang]
-    facts = "".join(f"<div>{x}</div>" for x in FACTS[lang])
-    st.markdown(f'''<div class="hero"><div><div class="kicker">{UI["home_kicker"][lang]}</div>
-<h1>{HOME_TITLE[lang]}</h1><p>{UI["home_sub"][lang]}</p><div class="facts">{facts}</div></div>
-<div class="illu">
-<div class="doc d1"><b>{d1}</b><i></i><i style="width:70%"></i><i style="width:85%"></i></div>
-<div class="doc d2"><b>{d2}</b><i></i><i style="width:60%"></i><i style="width:80%"></i></div>
-<div class="arrow">→</div>
-<div class="doc note"><b>{d3}</b><span class="chip" style="background:#fde9e1;color:#c2412b">PER</span>
-<span class="chip" style="background:#fbf1da;color:#b86e00">PEA</span><span class="chip" style="background:#e2f3ec;color:#0f6b54">LU</span>
-<i></i><i style="width:75%"></i><i style="width:55%"></i></div>
-</div></div>''', unsafe_allow_html=True)
-    st.markdown(f'<div class="section">{UI["home_pick"][lang]}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="hello"><h1>{UI["home_hello"][lang]}</h1><p>{UI["home_hint"][lang]}</p></div>',
+                unsafe_allow_html=True)
     keys = list(st.session_state.clients)
     per_row = 4
     for start in range(0, len(keys) + 1, per_row):
@@ -552,9 +501,7 @@ if st.session_state.mode == "home":
                                 f'{urgent_txt}</div>',
                                 unsafe_allow_html=True)
                     st.button(UI["open"][lang], icon=":material/arrow_forward:", icon_position="right", key=f"open_{k}", on_click=set_mode, args=("view", k),
-                              type="primary", width="stretch")
-    st.markdown(f'<div class="section">{UI["home_steps"][lang]}</div>', unsafe_allow_html=True)
-    render_steps()
+                              width="stretch")
     st.stop()
 
 # ===========================================================================
@@ -739,8 +686,7 @@ for p in people:
         tags.append(f'{UI["works_in"][lang]} {country(p.country_of_work, lang)}')
 family = UI["couple"][lang] if avis.situation_famille == "marie_pacse" else SITUATIONS[avis.situation_famille][lang]
 tags.append(f'{family} · {children} {UI["children"][lang].lower()} · {avis.nombre_parts:g} {UI["tax_parts"][lang]}')
-accent = ["#0f6b54", "#ef6f4f", "#2f6db3", "#f5b83d", "#7656a8"][list(st.session_state.clients).index(cid) % 5]
-banner_slot.markdown(f'''<div class="chead" style="--accent:{accent}"><div><h2>{title}</h2><div class="sub">{desc.strip()}</div>
+banner_slot.markdown(f'''<div class="chead"><div><h2>{title}</h2><div class="sub">{desc.strip()}</div>
 <div class="tags">{"".join(f'<span>{x}</span>' for x in tags)}</div></div>
 <div class="no">{UI["client_no"][lang]}<b>{no_of(cid)}</b></div></div>''', unsafe_allow_html=True)
 
