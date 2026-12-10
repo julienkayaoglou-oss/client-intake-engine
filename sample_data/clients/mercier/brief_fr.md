@@ -2,14 +2,14 @@
 
 ## Le client en bref
 - Couple marié, 2 enfants, domicilié à Thionville (France). Thomas (52 ans) travaille au Luxembourg ; Hélène (49 ans) travaille en France et a la double nationalité française et américaine.
-- Revenu imposable 2025 : 140 000 € (3 parts), revenu fiscal de référence 152 600 €, tranche marginale 30 %.
+- Revenu imposable 2025 : 146 755 € (3 parts), revenu fiscal de référence 155 355 €, tranche marginale 30 %.
 - Patrimoine à la banque : 378 950 €, sur 5 comptes (compte courant, Livret A, compte-titres, assurance-vie, PER).
 
 ## Chiffres clés
 | Élément | Montant |
 |---|---|
-| Revenu imposable 2025 | 140 000 € |
-| Impôt sur le revenu net | 10 631 € |
+| Revenu imposable 2025 | 146 755 € |
+| Impôt sur le revenu net | 9 198 € |
 | Plafond PER non utilisé (les deux) | 24 000 € |
 | Compte-titres | 181 500 € |
 | Assurance-vie (Hélène, depuis 2014) | 125 000 € |

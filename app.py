@@ -84,6 +84,11 @@ h1, h2, h3, h4 {font-family:var(--font); font-weight:600; letter-spacing:-0.015e
 .chead .sub {color:var(--muted); margin-top:.15rem;}
 .chead .no {text-align:right; color:var(--muted); font-size:.76rem;}
 .chead .no b {display:block; font-size:1.05rem; color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums;}
+/* guided tour */
+.tour {background:#eef0fc; border-left:4px solid #3d4fb8; border-radius:10px; padding:.75rem 1rem; margin:.2rem 0 .5rem 0;}
+.tour .k {font-size:.76rem; color:#3d4fb8; font-weight:600; text-transform:uppercase; letter-spacing:.04em;}
+.tour h4 {margin:.1rem 0 .2rem 0; padding:0; font-size:1.05rem; font-weight:600;}
+.tour p {margin:0; color:#3d4541;}
 .tags {margin-top:.7rem; display:flex; gap:.4rem; flex-wrap:wrap;}
 .tags > span {background:var(--soft); border-radius:999px; padding:.15rem .65rem; font-size:.84rem; color:#3d4541;}
 /* number cards */
@@ -309,6 +314,24 @@ def set_mode(mode, pick=None):
     """Navigation: which page to show (home, view, add, compare, about) and which client."""
     st.session_state.mode = mode
     st.session_state.pick = pick
+
+
+# Guided tour: (client, tab) for each step. Texts are in UI["tour"].
+TOUR = [("mercier", "overview"), ("mercier", "flags"), ("mercier", "tax"), ("mercier", "track"),
+        ("mercier", "map"), ("durand", "estate"), ("durand", "brief")]
+
+
+def tour_go(i=None):
+    """Start, move or end the guided tour. i = step index, None = end."""
+    if i is None or not 0 <= i < len(TOUR):
+        st.session_state.pop("tour", None)
+        return
+    who, tab = TOUR[i]
+    st.session_state.tour = i
+    st.session_state.next_pick = who
+    st.session_state.mode = "view"
+    st.session_state[f"tab_{who}"] = tab
+    st.session_state.nav_n = st.session_state.get("nav_n", 0) + 1  # new tab keys: the browser opens the chosen tab
 
 
 def load_samples():
@@ -562,6 +585,9 @@ with st.sidebar:
               type="primary" if mode == "compare" else "secondary")
     st.button(UI["nav_about"][lang], icon=":material/lightbulb:", on_click=set_mode, args=("about",), width="stretch",
               type="primary" if mode == "about" else "tertiary")
+    st.button(UI["tour_btn"][lang], icon=":material/tour:", on_click=tour_go, args=(0,), width="stretch",
+              help=UI["tour_help"][lang], key="tour_side",
+              type="primary" if "tour" in st.session_state and mode == "view" else "tertiary")
 
     st.divider()
     ai_unlocked = HAS_KEY and not PASSWORD
@@ -681,6 +707,9 @@ if st.session_state.mode == "home":
                 f'<div class="stats"><div><b>{len(_all)}</b>{_lbl[0]}</div>'
                 f'<div><b>{money(sum(c.statement.grand_total for c in _all), lang)}</b>{_lbl[1]}</div>'
                 f'<div><b>{_urg}</b>{_lbl[2]}</div></div></div>', unsafe_allow_html=True)
+    _hc, _ = st.columns([1, 3])
+    _hc.button(UI["tour_btn"][lang], icon=":material/tour:", on_click=tour_go, args=(0,), key="tour_home",
+               help=UI["tour_help"][lang], type="primary", width="stretch")
     keys = list(st.session_state.clients)
     per_row = 4
     for start in range(0, len(keys) + 1, per_row):
@@ -979,6 +1008,21 @@ banner_slot.markdown(f'''<div class="chead" style="--avbg:{_bg};--avfg:{_fg}"><d
 <div class="tags">{"".join(f'<span>{x}</span>' for x in tags)}</div></div></div>
 <div class="no">{UI["client_no"][lang]}<b>{no_of(cid)}</b></div></div>''', unsafe_allow_html=True)
 
+# ---- Guided tour: one box under the banner, with Back / Next / End ---------
+_ti = st.session_state.get("tour")
+if _ti is not None and TOUR[_ti][0] == cid:
+    _tt, _tx = UI["tour"][lang][_ti]
+    st.markdown(f'<div class="tour"><div class="k">{UI["tour_btn"][lang]} · {UI["tour_step"][lang].format(i=_ti + 1, n=len(TOUR))}</div>'
+                f'<h4>{_tt}</h4><p>{_tx}</p></div>', unsafe_allow_html=True)
+    _b1, _b2, _, _b3 = st.columns([1, 1, 3, 1])
+    _b1.button(UI["tour_prev"][lang], icon=":material/arrow_back:", on_click=tour_go, args=(_ti - 1,), key="tour_prev",
+               disabled=_ti == 0, width="stretch")
+    _last = _ti == len(TOUR) - 1
+    _b2.button(UI["tour_done"][lang] if _last else UI["tour_next"][lang], type="primary", key="tour_next",
+               icon=":material/check:" if _last else ":material/arrow_forward:",
+               on_click=tour_go, args=(None if _last else _ti + 1,), width="stretch")
+    _b3.button(UI["tour_end"][lang], icon=":material/close:", on_click=tour_go, key="tour_end", type="tertiary", width="stretch")
+
 news_items = relevant_news(client, lang)
 
 # ---- CLIENT PRESENTATION (PowerPoint and PDF) -------------------------------
@@ -1059,25 +1103,29 @@ _tab_labels = [UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", 
                UI["t_portfolio"][lang], UI["t_know"][lang], f"{UI['t_news'][lang]} ({len(news_items)})",
                UI["t_sim"][lang], UI["t_estate"][lang], UI["t_brief2"][lang], UI["t_file"][lang]]
 _goto = st.session_state.get(f"tab_{cid}")
-_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[5], "kyc": _tab_labels[5], "track": _tab_labels[4],
+_tab_default = {"overview": _tab_labels[0], "flags": _tab_labels[1], "map": _tab_labels[5], "estate": _tab_labels[8],
+                "brief": _tab_labels[9], "bilan": _tab_labels[2], "profile": _tab_labels[5], "kyc": _tab_labels[5], "track": _tab_labels[4],
                 "follow": _tab_labels[9]}.get(_goto) or (_tab_labels[3] if str(_goto).startswith("tax") else None)
-tabs = st.tabs(_tab_labels, default=_tab_default)
+_nk = st.session_state.get("nav_n", 0)
+tabs = st.tabs(_tab_labels, default=_tab_default, key=f"main_{cid}_{_nk}")
 T_OVERVIEW, T_FLAGS, T_BILAN, T_TAX, T_PORTFOLIO, T_KNOW, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
 with T_PORTFOLIO:
-    PF_NOW, PF_HIST = st.tabs(UI["pf_tabs"][lang], default=UI["pf_tabs"][lang][1] if _goto == "track" else None)
+    PF_NOW, PF_HIST = st.tabs(UI["pf_tabs"][lang], default=UI["pf_tabs"][lang][1] if _goto == "track" else None,
+                               key=f"pf_{cid}_{_nk}")
 with T_TAX:
     _txt = UI["tx_t"][lang]
     _txd = {"tax_rent": _txt[1], "tax_work": _txt[2], "tax_family": _txt[3], "tax_credits": _txt[4]}.get(_goto)
-    TX_STEP, TX_RENT, TX_WORK, TX_FAM, TX_CRED, TX_PAS = st.tabs(_txt, default=_txd)
+    TX_STEP, TX_RENT, TX_WORK, TX_FAM, TX_CRED, TX_PAS = st.tabs(_txt, default=_txd, key=f"tx_{cid}_{_nk}")
 with T_KNOW:
     T_MAP, T_KYC, T_PRO = st.tabs([UI["t_map"][lang], f'{UI["t_kyc"][lang]} ({pct(kyc_r["score"], lang)})', UI["t_profile"][lang]],
                                   default={"profile": UI["t_profile"][lang],
-                                           "kyc": f'{UI["t_kyc"][lang]} ({pct(kyc_r["score"], lang)})'}.get(_goto))
+                                           "kyc": f'{UI["t_kyc"][lang]} ({pct(kyc_r["score"], lang)})'}.get(_goto),
+                                  key=f"know_{cid}_{_nk}")
 if st.session_state.pop(f"saved_{cid}", False):
     st.toast(UI["saved"][lang], icon=":material/check:")
 with T_BRIEF:
     T_NOTE, T_FOLLOW = st.tabs([UI["t_brief"][lang], UI["fu_t"][lang]],
-                               default=UI["fu_t"][lang] if _goto == "follow" else None)
+                               default=UI["fu_t"][lang] if _goto == "follow" else None, key=f"brief_{cid}_{_nk}")
 with T_FILE:
     T_DATA, T_CHECKS, T_UPDATE = st.tabs([UI["t_docs"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})",
                                           UI["t_update"][lang]])
@@ -2284,7 +2332,7 @@ with TX_STEP:
                (ks[1], pct(R["formula"]["rate"], lang), kss[1], False),
                (ks[2], pct(R["average"], lang, 1), kss[2], False),
                (ks[3], money(R["ps_capital"] + R["ps_rent"], lang), kss[3], False)], cols=4)
-    if R["notice"] is not None:
+    if R["notice"] is not None and abs(R["total"] - R["notice"]) > 50:
         st.caption(UI["tx_notice"][lang].format(n=money(R["notice"], lang), d=money(R["total"] - R["notice"], lang)))
     # 0. parts
     with st.container(border=True):

@@ -69,7 +69,7 @@ CLIENTS = {
                  "rate": 0.014, "property": "Maison, Thionville", "owner": "Joint"},
                 {"name": "Prêt appartement", "kind": "mortgage", "remaining": 160000, "monthly": 1100, "end_year": 2039,
                  "rate": 0.031, "property": "Appartement loué, Metz", "owner": "Joint"}],
-            "budget": {"income_month": 11900, "spending_month": 5600},
+            "budget": {"income_month": 9400, "spending_month": 5600},
             "risk": {"education": 1, "finance_job": True,
                      "products": [prod("savings", 3), prod("fonds_euros", 3), prod("bonds", 0, knows=True),
                                   prod("shares", 3, 1), prod("funds", 3, 1)],
@@ -88,9 +88,9 @@ CLIENTS = {
         "avis": avis(
             declarants="MERCIER Thomas et MERCIER Hélène", annee_revenus=2025, situation_famille="marie_pacse",
             nombre_parts=3.0, salaires=62000, revenus_source_etrangere=98000, pays_revenus_etrangers="LU",
-            revenus_capitaux_mobiliers=5400, plus_values_mobilieres=3200, revenu_brut_global=144000,
-            charges_deductibles=4000, revenu_imposable=140000, revenu_fiscal_reference=152600,
-            impot_net=10631, prelevements_sociaux=1479, plafond_per_declarant1=9800,
+            revenus_capitaux_mobiliers=5400, plus_values_mobilieres=3200, revenu_brut_global=None,
+            charges_deductibles=4000, revenu_imposable=None, revenu_fiscal_reference=None,
+            impot_net=None, prelevements_sociaux=None, plafond_per_declarant1=9800,
             plafond_per_declarant2=14200),
         "statement": {"bank_name": "Banque Exemple (fictional)", "client_names": "M. et Mme Thomas et Hélène MERCIER",
                       "statement_date": "2026-11-30", "grand_total": 378950, "accounts": [
@@ -128,7 +128,7 @@ CLIENTS = {
                 {"name": "SCPI Rendement (fictional)", "kind": "scpi", "value": 300000, "owner": "Bernard Durand",
                  "rent_year": 13500}],
             "debts": [],
-            "budget": {"income_month": 14500, "spending_month": 7800},
+            "budget": {"income_month": 10200, "spending_month": 7800},
             "risk": {"education": 1, "products": [prod("savings", 3), prod("fonds_euros", 3), prod("bonds", 3),
                                                    prod("shares", 3, 1), prod("funds", 3)],
                      "quiz": [True, False, True, True, False, False, True, True, False, True, True, True,
@@ -150,9 +150,9 @@ CLIENTS = {
         "avis": avis(
             declarants="DURAND Bernard et DURAND Monique", annee_revenus=2025, situation_famille="marie_pacse",
             nombre_parts=2.0, pensions_retraites=96000, revenus_capitaux_mobiliers=48000,
-            plus_values_mobilieres=420000, revenus_fonciers=38000, revenu_brut_global=129561,
-            charges_deductibles=0, revenu_imposable=129561, revenu_fiscal_reference=597561,
-            impot_net=87907, prelevements_sociaux=87032, plafond_per_declarant1=4637,
+            plus_values_mobilieres=420000, revenus_fonciers=11800, revenu_brut_global=None,
+            charges_deductibles=0, revenu_imposable=None, revenu_fiscal_reference=None,
+            impot_net=None, prelevements_sociaux=None, plafond_per_declarant1=4637,
             plafond_per_declarant2=4637),
         "statement": {"bank_name": "Banque Exemple Privée (fictional)", "client_names": "M. et Mme Bernard et Monique DURAND",
                       "statement_date": "2026-11-30", "grand_total": 1533950, "accounts": [
@@ -179,15 +179,15 @@ CLIENTS = {
                      "job_since": 2025, "id_doc": "id_card", "id_expiry": "2033-05-11",
                      "tax_residence": ["FR"], "us_person": False}}], "children": 0,
             "union": "single", "parents_alive": 2, "siblings": 1,
-            "onboarding": {"purpose": ["growth", "home"], "wealth_origin": ["salary"]}, "budget": {"income_month": 6900, "spending_month": 3300},
+            "onboarding": {"purpose": ["growth", "home"], "wealth_origin": ["salary"]}, "budget": {"income_month": 5200, "spending_month": 3300},
             "risk": {"horizon": 3, "knowledge": 1, "experience": 1, "reaction": 3, "loss": 2, "objective": 3,
                      "esg": 2, "date": "2026-11-30"},
             "retirement_age": 64, "pension_month": 2900, "target_month": 4200},
         "avis": avis(
             declarants="MARTIN Léa", annee_revenus=2025, situation_famille="celibataire", nombre_parts=1.0,
             revenus_source_etrangere=84000, pays_revenus_etrangers="CH", revenus_capitaux_mobiliers=300,
-            revenu_brut_global=75600, charges_deductibles=0, revenu_imposable=75600,
-            revenu_fiscal_reference=75900, impot_net=3214, prelevements_sociaux=52,
+            revenu_brut_global=None, charges_deductibles=0, revenu_imposable=None,
+            revenu_fiscal_reference=None, impot_net=None, prelevements_sociaux=None,
             plafond_per_declarant1=7560),
         "statement": {"bank_name": "Banque Exemple (fictional)", "client_names": "Mme Léa MARTIN",
                       "statement_date": "2026-11-30", "grand_total": 53750, "accounts": [
@@ -306,6 +306,28 @@ def make_statement(client, path):
     p.save()
 
 
+def fill_avis(client):
+    """The totals of the sample tax notice come from the app's own tax engine (engine/incometax.py),
+    so the notice, the step-by-step tab and every other screen show the same numbers."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent.parent))
+    from engine.incometax import compute
+    from engine.schema import ClientFile
+    a = client["avis"]
+    for k in ("revenu_brut_global", "revenu_imposable", "revenu_fiscal_reference", "impot_net", "prelevements_sociaux"):
+        a[k] = 0
+    c = ClientFile(**{k: client[k] for k in ("profile", "avis", "statement")})
+    r = compute(c)
+    if c.profile.tax.rent_gross is not None:
+        a["revenus_fonciers"] = round(r["rent"]["net"]) or None
+    a["revenu_brut_global"] = round(r["rbg"])
+    a["charges_deductibles"] = round(r["charges"])
+    a["revenu_imposable"] = round(r["rni"])
+    a["revenu_fiscal_reference"] = round(r["rni"] + r["rcm"] + r["gains"])
+    a["impot_net"] = round(r["total"])
+    a["prelevements_sociaux"] = round(r["ps_capital"] + r["ps_rent"])
+
+
 # Income tax details that the notice does not show (typed by the advisor). Fictional.
 TAX = {
     "mercier": {"dependants": 1,
@@ -332,6 +354,7 @@ if __name__ == "__main__":
     for cid, client in CLIENTS.items():
         client["profile"]["tax"] = TAX[cid]
         client["profile"]["purchases"] = PURCHASES[cid]
+        fill_avis(client)
         folder = OUT / cid
         folder.mkdir(parents=True, exist_ok=True)
         make_avis(client, folder / "avis_impot.pdf")

@@ -9,7 +9,7 @@
 | Élément | Montant |
 |---|---|
 | Revenu imposable 2025 | 75 600 € |
-| Impôt sur le revenu net | 3 214 € |
+| Impôt sur le revenu net | 38 € |
 | Plafond PER non utilisé | 7 560 € |
 | Comptes courants et livrets | 45 250 € (84,2 %) |
 | Placements (ETF) | 8 500 € |

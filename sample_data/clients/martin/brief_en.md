@@ -9,7 +9,7 @@
 | Item | Amount |
 |---|---|
 | Revenu imposable 2025 | €75,600 |
-| Income tax (net) | €3,214 |
+| Income tax (net) | €38 |
 | Unused PER room | €7,560 |
 | Cash and savings accounts | €45,250 (84.2%) |
 | Investments (ETF) | €8,500 |

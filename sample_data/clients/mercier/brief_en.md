@@ -2,14 +2,14 @@
 
 ## Client snapshot
 - Married couple, 2 children, living in Thionville (France). Thomas (52) works in Luxembourg; Hélène (49) works in France and is a French and US citizen.
-- 2025 taxable income €140,000 (3 parts), revenu fiscal de référence €152,600, marginal tax rate 30%.
+- 2025 taxable income €146,755 (3 parts), revenu fiscal de référence €155,355, marginal tax rate 30%.
 - Total assets at the bank: €378,950, across 5 accounts (current account, Livret A, securities account, assurance-vie, PER).
 
 ## Key numbers
 | Item | Amount |
 |---|---|
-| Revenu imposable 2025 | €140,000 |
-| Income tax (net) | €10,631 |
+| Revenu imposable 2025 | €146,755 |
+| Income tax (net) | €9,198 |
 | Unused PER room (both) | €24,000 |
 | Securities account (compte-titres) | €181,500 |
 | Assurance-vie (Hélène, since 2014) | €125,000 |

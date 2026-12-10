@@ -38,7 +38,7 @@
       ]
     },
     "budget": {
-      "income_month": 6900,
+      "income_month": 5200,
       "spending_month": 3300
     },
     "risk": {
@@ -74,8 +74,8 @@
     "revenu_brut_global": 75600,
     "revenu_imposable": 75600,
     "revenu_fiscal_reference": 75900,
-    "impot_net": 3214,
-    "prelevements_sociaux": 52,
+    "impot_net": 38,
+    "prelevements_sociaux": 56,
     "plafond_per_declarant1": 7560
   },
   "statement": {

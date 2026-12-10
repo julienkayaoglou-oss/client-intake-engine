@@ -76,7 +76,7 @@
     ],
     "debts": [],
     "budget": {
-      "income_month": 14500,
+      "income_month": 10200,
       "spending_month": 7800
     },
     "risk": {
@@ -235,18 +235,18 @@
     "pensions_retraites": 96000,
     "revenus_capitaux_mobiliers": 48000,
     "plus_values_mobilieres": 420000,
-    "revenus_fonciers": 38000,
+    "revenus_fonciers": 11800,
     "charges_deductibles": 0,
     "plafond_per_declarant2": 4637,
     "declarants": "DURAND Bernard et DURAND Monique",
     "annee_revenus": 2025,
     "situation_famille": "marie_pacse",
     "nombre_parts": 2.0,
-    "revenu_brut_global": 129561,
-    "revenu_imposable": 129561,
-    "revenu_fiscal_reference": 597561,
-    "impot_net": 87907,
-    "prelevements_sociaux": 87032,
+    "revenu_brut_global": 103361,
+    "revenu_imposable": 103361,
+    "revenu_fiscal_reference": 571361,
+    "impot_net": 68195,
+    "prelevements_sociaux": 89078,
     "plafond_per_declarant1": 4637
   },
   "statement": {

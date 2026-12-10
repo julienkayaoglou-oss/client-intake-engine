@@ -2,21 +2,21 @@
 
 ## Le client en bref
 - Couple marié retraité, 72 et 70 ans, domicilié à Neuilly-sur-Seine, 3 enfants adultes. Monique a la double nationalité française et belge.
-- Revenus 2025 : 96 000 € de pensions, 38 000 € de revenus fonciers et une plus-value exceptionnelle de 420 000 € sur actions. Revenu fiscal de référence 597 561 €.
+- Revenus 2025 : 96 000 € de pensions, 11 800 € de revenus fonciers et une plus-value exceptionnelle de 420 000 € sur actions. Revenu fiscal de référence 571 361 €.
 - Patrimoine à la banque : 1 533 950 €, principalement en assurance-vie (700 000 €) et compte-titres (595 000 €).
 
 ## Chiffres clés
 | Élément | Montant |
 |---|---|
-| Revenu fiscal de référence 2025 | 597 561 € |
-| Impôt sur le revenu net | 87 907 € |
+| Revenu fiscal de référence 2025 | 571 361 € |
+| Impôt sur le revenu net | 68 195 € |
 | Assurance-vie (Bernard, depuis 1998) | 700 000 € |
 | Position LVMH | 310 000 € (20,2 %) |
 | PEA (Monique, depuis 2005) | 140 000 € |
 | Comptes courants et livrets | 138 950 € (9,1 %) |
 
 ## Sujets à aborder
-**Contribution sur les hauts revenus (priorité haute).** Le revenu fiscal de référence (597 561 €) dépasse le seuil de 500 000 € pour un couple : la contribution de 3 à 4 % et le taux minimum de 20 % (CDHR) peuvent s'appliquer. Cela vient d'une vente d'actions exceptionnelle : confirmer qu'elle ne se répétera pas en 2026.
+**Contribution sur les hauts revenus (priorité haute).** Le revenu fiscal de référence (571 361 €) dépasse le seuil de 500 000 € pour un couple : la contribution de 3 à 4 % et le taux minimum de 20 % (CDHR) peuvent s'appliquer. Cela vient d'une vente d'actions exceptionnelle : confirmer qu'elle ne se répétera pas en 2026.
 
 **Trop concentré sur une seule société (priorité haute).** LVMH représente 20,2 % du patrimoine, le double de notre limite de 10 %. La plus-value latente est importante (prix de revient 120 000 €) : discuter d'une réduction progressive et de son coût fiscal, ou d'une donation d'actions aux enfants.
 

@@ -95,7 +95,7 @@
       }
     ],
     "budget": {
-      "income_month": 11900,
+      "income_month": 9400,
       "spending_month": 5600
     },
     "risk": {
@@ -277,18 +277,18 @@
     "pensions_retraites": null,
     "revenus_capitaux_mobiliers": 5400,
     "plus_values_mobilieres": 3200,
-    "revenus_fonciers": null,
+    "revenus_fonciers": 6100,
     "charges_deductibles": 4000,
     "plafond_per_declarant2": 14200,
     "declarants": "MERCIER Thomas et MERCIER Hélène",
     "annee_revenus": 2025,
     "situation_famille": "marie_pacse",
     "nombre_parts": 3.0,
-    "revenu_brut_global": 144000,
-    "revenu_imposable": 140000,
-    "revenu_fiscal_reference": 152600,
-    "impot_net": 10631,
-    "prelevements_sociaux": 1479,
+    "revenu_brut_global": 150755,
+    "revenu_imposable": 146755,
+    "revenu_fiscal_reference": 155355,
+    "impot_net": 9198,
+    "prelevements_sociaux": 2649,
     "plafond_per_declarant1": 9800
   },
   "statement": {

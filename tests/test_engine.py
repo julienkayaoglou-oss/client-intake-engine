@@ -201,7 +201,7 @@ def test_budget_and_debt_ratio():
     from engine.wealth import budget_view
     c = ClientFile(**load("mercier"))
     b = budget_view(c)
-    assert b["loans"] == 3_050 and b["saving"] == 11_900 - 5_600 - 3_050 and b["ratio_ok"]
+    assert b["loans"] == 3_050 and b["saving"] == 9_400 - 5_600 - 3_050 and b["ratio_ok"]
 
 
 def test_investor_profile_most_prudent_answer_wins():

@@ -2,21 +2,21 @@
 
 ## Client snapshot
 - Retired married couple, 72 and 70, living in Neuilly-sur-Seine, 3 adult children. Monique is French and Belgian.
-- 2025 income: €96,000 of pensions, €38,000 of rental income, and a one-off €420,000 gain on shares. Revenu fiscal de référence €597,561.
+- 2025 income: €96,000 of pensions, €11,800 of rental income, and a one-off €420,000 gain on shares. Revenu fiscal de référence €571,361.
 - Total assets at the bank: €1,533,950, mainly assurance-vie (€700,000) and a securities account (€595,000).
 
 ## Key numbers
 | Item | Amount |
 |---|---|
-| Revenu fiscal de référence 2025 | €597,561 |
-| Income tax (net) | €87,907 |
+| Revenu fiscal de référence 2025 | €571,361 |
+| Income tax (net) | €68,195 |
 | Assurance-vie (Bernard, since 1998) | €700,000 |
 | LVMH position | €310,000 (20.2%) |
 | PEA (Monique, since 2005) | €140,000 |
 | Cash and savings accounts | €138,950 (9.1%) |
 
 ## Topics to discuss
-**High income surcharge (high).** The revenu fiscal de référence (€597,561) is above the €500,000 couple threshold, so the 3-4% surcharge and the 20% minimum tax (CDHR) can apply. This comes from a one-off sale of shares: confirm it will not repeat in 2026.
+**High income surcharge (high).** The revenu fiscal de référence (€571,361) is above the €500,000 couple threshold, so the 3-4% surcharge and the 20% minimum tax (CDHR) can apply. This comes from a one-off sale of shares: confirm it will not repeat in 2026.
 
 **Too much in one company (high).** LVMH is 20.2% of all assets, double our 10% limit. The gain is large (cost €120,000), so discuss a step-by-step reduction and its tax cost, or a gift of shares to children.
 

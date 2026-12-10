@@ -2,21 +2,21 @@
 
 ## Kunde auf einen Blick
 - Verheiratetes Rentnerpaar, 72 und 70, wohnhaft in Neuilly-sur-Seine, 3 erwachsene Kinder. Monique ist französische und belgische Staatsbürgerin.
-- Einkommen 2025: 96.000 € Renten, 38.000 € Mieteinnahmen und ein einmaliger Gewinn von 420.000 € aus Aktien. Referenzeinkommen 597.561 €.
+- Einkommen 2025: 96.000 € Renten, 11.800 € Mieteinnahmen und ein einmaliger Gewinn von 420.000 € aus Aktien. Referenzeinkommen 571.361 €.
 - Vermögen bei der Bank: 1.533.950 €, vor allem Assurance-vie (700.000 €) und Depot (595.000 €).
 
 ## Kennzahlen
 | Position | Betrag |
 |---|---|
-| Referenzeinkommen 2025 | 597.561 € |
-| Einkommensteuer (netto) | 87.907 € |
+| Referenzeinkommen 2025 | 571.361 € |
+| Einkommensteuer (netto) | 68.195 € |
 | Assurance-vie (Bernard, seit 1998) | 700.000 € |
 | Position LVMH | 310.000 € (20,2 %) |
 | PEA (Monique, seit 2005) | 140.000 € |
 | Giro- und Sparkonten | 138.950 € (9,1 %) |
 
 ## Gesprächsthemen
-**Zuschlag auf hohe Einkommen (hoch).** Das Referenzeinkommen (597.561 €) liegt über der Grenze von 500.000 € für Paare: Der Zuschlag von 3-4 % und der Mindeststeuersatz von 20 % (CDHR) können gelten. Ursache ist ein einmaliger Aktienverkauf: bestätigen, dass er sich 2026 nicht wiederholt.
+**Zuschlag auf hohe Einkommen (hoch).** Das Referenzeinkommen (571.361 €) liegt über der Grenze von 500.000 € für Paare: Der Zuschlag von 3-4 % und der Mindeststeuersatz von 20 % (CDHR) können gelten. Ursache ist ein einmaliger Aktienverkauf: bestätigen, dass er sich 2026 nicht wiederholt.
 
 **Zu viel in einem Unternehmen (hoch).** LVMH macht 20,2 % des Vermögens aus, doppelt so viel wie unsere Grenze von 10 %. Der Kursgewinn ist hoch (Einstand 120.000 €): einen schrittweisen Abbau und dessen Steuerkosten besprechen, oder eine Schenkung von Aktien an die Kinder.
 

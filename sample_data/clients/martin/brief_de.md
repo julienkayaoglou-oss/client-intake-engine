@@ -9,7 +9,7 @@
 | Position | Betrag |
 |---|---|
 | Zu versteuerndes Einkommen 2025 | 75.600 € |
-| Einkommensteuer (netto) | 3.214 € |
+| Einkommensteuer (netto) | 38 € |
 | Ungenutzter PER-Spielraum | 7.560 € |
 | Giro- und Sparkonten | 45.250 € (84,2 %) |
 | Anlagen (ETF) | 8.500 € |

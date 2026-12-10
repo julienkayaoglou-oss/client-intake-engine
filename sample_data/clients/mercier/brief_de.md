@@ -2,14 +2,14 @@
 
 ## Kunde auf einen Blick
 - Verheiratetes Paar, 2 Kinder, wohnhaft in Thionville (Frankreich). Thomas (52) arbeitet in Luxemburg; Hélène (49) arbeitet in Frankreich und ist französische und US-amerikanische Staatsbürgerin.
-- Zu versteuerndes Einkommen 2025: 140.000 € (3 Anteile), Referenzeinkommen 152.600 €, Grenzsteuersatz 30 %.
+- Zu versteuerndes Einkommen 2025: 146.755 € (3 Anteile), Referenzeinkommen 155.355 €, Grenzsteuersatz 30 %.
 - Vermögen bei der Bank: 378.950 €, auf 5 Konten (Girokonto, Livret A, Depot, Assurance-vie, PER).
 
 ## Kennzahlen
 | Position | Betrag |
 |---|---|
-| Zu versteuerndes Einkommen 2025 | 140.000 € |
-| Einkommensteuer (netto) | 10.631 € |
+| Zu versteuerndes Einkommen 2025 | 146.755 € |
+| Einkommensteuer (netto) | 9.198 € |
 | Ungenutzter PER-Spielraum (beide) | 24.000 € |
 | Depot (compte-titres) | 181.500 € |
 | Assurance-vie (Hélène, seit 2014) | 125.000 € |
