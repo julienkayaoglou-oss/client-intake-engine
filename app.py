@@ -124,6 +124,71 @@ h1, h2, h3, h4 {font-family:var(--font); font-weight:600; letter-spacing:-0.015e
 """, unsafe_allow_html=True)
 
 
+# Shared colour touches: avatars, flag borders, soft stats.
+st.markdown("""
+<style>
+.av {width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+     font-weight:600; font-size:.95rem; background:var(--avbg,#eaf4ef); color:var(--avfg,#16775c);}
+.ctop {display:flex; justify-content:space-between; align-items:center;}
+.chead .who {display:flex; gap:1rem; align-items:center;}
+.chead .av {width:56px; height:56px; font-size:1.2rem;}
+.stats {display:flex; gap:.6rem; margin-top:1rem; flex-wrap:wrap;}
+.stats div {border-radius:12px; padding:.55rem .9rem; font-size:.84rem; color:var(--muted); background:var(--soft);}
+.stats b {display:block; font-size:1.15rem; color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums;}
+[class*="st-key-flag_high"] {border-left:4px solid #e0705f !important;}
+[class*="st-key-flag_medium"] {border-left:4px solid #e3a93b !important;}
+[class*="st-key-flag_low"] {border-left:4px solid #5fb489 !important;}
+.kpi .ic {width:28px; height:28px; border-radius:8px; margin-bottom:.55rem; background:var(--icbg,#eaf4ef);}
+</style>
+""", unsafe_allow_html=True)
+
+# Three looks to choose from (?look=a, b or c). The user picks one, then the others go.
+LOOK = st.query_params.get("look", "b")
+LOOKS = {
+    # A: soft mint. Light green page, white cards, pastel number cards.
+    "a": """
+.stApp, [data-testid="stHeader"] {background:#f2f7f4;}
+.kpi:nth-child(5n+1) {background:#e3f3ea; border-color:transparent;}
+.kpi:nth-child(5n+2) {background:#e6eefb; border-color:transparent;}
+.kpi:nth-child(5n+3) {background:#f0eafa; border-color:transparent;}
+.kpi:nth-child(5n+4) {background:#fcf1dc; border-color:transparent;}
+.kpi:nth-child(5n+5) {background:#fde9e3; border-color:transparent;}
+.kpi .ic {display:none;}
+.stats div {background:#fff;}
+""",
+    # B: green band. White page, a deep green band on top of each page.
+    "b": """
+.hello {background:#16775c; border-radius:18px; padding:1.6rem 1.8rem; color:#fff;}
+.hello h1 {color:#fff;} .hello p {color:#cfe7dc;}
+.stats div {background:rgba(255,255,255,.12); color:#cfe7dc;} .stats b {color:#fff;}
+.chead {background:#16775c; border-radius:18px; padding:1.3rem 1.6rem; border:none; color:#fff;}
+.chead h2, .chead .no b {color:#fff;} .chead .sub, .chead .no {color:#cfe7dc;}
+.chead .tags > span {background:rgba(255,255,255,.14); color:#fff;}
+.chead .cc {background:rgba(255,255,255,.2); color:#fff; border-color:transparent;}
+.chead .av {background:#fff !important;}
+.kpi .ic {display:block;}
+.kpi:nth-child(5n+1) .ic {--icbg:#bfe5d1;} .kpi:nth-child(5n+2) .ic {--icbg:#c7d9f6;}
+.kpi:nth-child(5n+3) .ic {--icbg:#ddd0f3;} .kpi:nth-child(5n+4) .ic {--icbg:#f6dca6;}
+.kpi:nth-child(5n+5) .ic {--icbg:#f7c3b5;}
+""",
+    # C: warm. Cream page, coloured top on each client card, coral touches.
+    "c": """
+.stApp, [data-testid="stHeader"] {background:#fbf7f1;}
+[data-testid="stSidebar"] {background:#f5efe6 !important;}
+[class*="st-key-card_"]:not([class*="st-key-card___new__"]) {border-top:6px solid var(--avfg,#16775c) !important;}
+.kpi {border-color:#efe6d8;}
+.kpi:nth-child(5n+1) {border-top:4px solid #16775c;} .kpi:nth-child(5n+2) {border-top:4px solid #2f6db3;}
+.kpi:nth-child(5n+3) {border-top:4px solid #7656a8;} .kpi:nth-child(5n+4) {border-top:4px solid #d39a2c;}
+.kpi:nth-child(5n+5) {border-top:4px solid #e0705f;}
+.kpi .ic {display:none;}
+.stats div {background:#fff; border:1px solid #efe6d8;}
+.chead {background:#fff; border:1px solid #efe6d8; border-radius:18px; padding:1.2rem 1.5rem;}
+""",
+}
+st.markdown(f"<style>{LOOKS.get(LOOK, LOOKS['a'])}</style>", unsafe_allow_html=True)
+AV = [("#e3f3ea", "#16775c"), ("#fde9e3", "#c2412b"), ("#e6eefb", "#2a5ea8"), ("#f0eafa", "#6a4fa0"), ("#fcf1dc", "#a86400")]
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -193,7 +258,7 @@ def initials(text):
 
 def kpi_cards(items):
     """items: (label, value, small text, warn?) -> a row of number cards."""
-    html = "".join(f'<div class="kpi{" warn" if w else ""}"><div class="l">{lbl}</div><div class="v">{v}</div>'
+    html = "".join(f'<div class="kpi{" warn" if w else ""}"><div class="ic"></div><div class="l">{lbl}</div><div class="v">{v}</div>'
                    f'<div class="s">{sub}</div></div>' for lbl, v, sub, w in items)
     st.markdown(f'<div class="kpis">{html}</div>', unsafe_allow_html=True)
 
@@ -470,8 +535,14 @@ if st.session_state.mode == "about":
 # PAGE 0: HOME
 # ===========================================================================
 if st.session_state.mode == "home":
-    st.markdown(f'<div class="hello"><h1>{UI["home_hello"][lang]}</h1><p>{UI["home_hint"][lang]}</p></div>',
-                unsafe_allow_html=True)
+    _all = [ClientFile(**v["data"]) for v in st.session_state.clients.values()]
+    _urg = sum(sum(f.priority == "high" for f in run_rules(c, lang)) for c in _all)
+    _lbl = {"en": ("clients", "under advice", "urgent topics"), "fr": ("clients", "de patrimoine suivi", "sujets urgents"),
+            "de": ("Kunden", "betreutes Vermögen", "dringende Themen")}[lang]
+    st.markdown(f'<div class="hello"><h1>{UI["home_hello"][lang]}</h1><p>{UI["home_hint"][lang]}</p>'
+                f'<div class="stats"><div><b>{len(_all)}</b>{_lbl[0]}</div>'
+                f'<div><b>{money(sum(c.statement.grand_total for c in _all), lang)}</b>{_lbl[1]}</div>'
+                f'<div><b>{_urg}</b>{_lbl[2]}</div></div></div>', unsafe_allow_html=True)
     keys = list(st.session_state.clients)
     per_row = 4
     for start in range(0, len(keys) + 1, per_row):
@@ -494,7 +565,10 @@ if st.session_state.mode == "home":
                     urgent = sum(f.priority == "high" for f in fl)
                     urgent_txt = (f' &nbsp;<span class="red"><span class="dot" style="background:#c2412b"></span>{urgent} '
                                   f'{UI["urgent"][lang]}</span>') if urgent else ""
-                    st.markdown(f'<div class="cno">{UI["client_no"][lang]} {no_of(k)}</div>'
+                    _bg, _fg = AV[keys.index(k) % len(AV)]
+                    st.markdown(f'<style>.st-key-card_{k} {{--avfg:{_fg};}}</style>'
+                                f'<div class="ctop" style="--avbg:{_bg};--avfg:{_fg}"><div class="av">{initials(title)}</div>'
+                                f'<div class="cno">{UI["client_no"][lang]} {no_of(k)}</div></div>'
                                 f'<div class="cname">{title}</div><div class="cdesc">{desc.strip()}</div>'
                                 f'<div class="cnum">{money(c.statement.grand_total, lang)}</div>'
                                 f'<div class="cmeta">{UI["n_flags_txt"][lang].format(n=len(fl))}'
@@ -686,8 +760,9 @@ for p in people:
         tags.append(f'{UI["works_in"][lang]} {country(p.country_of_work, lang)}')
 family = UI["couple"][lang] if avis.situation_famille == "marie_pacse" else SITUATIONS[avis.situation_famille][lang]
 tags.append(f'{family} · {children} {UI["children"][lang].lower()} · {avis.nombre_parts:g} {UI["tax_parts"][lang]}')
-banner_slot.markdown(f'''<div class="chead"><div><h2>{title}</h2><div class="sub">{desc.strip()}</div>
-<div class="tags">{"".join(f'<span>{x}</span>' for x in tags)}</div></div>
+_bg, _fg = AV[list(st.session_state.clients).index(cid) % len(AV)]
+banner_slot.markdown(f'''<div class="chead" style="--avbg:{_bg};--avfg:{_fg}"><div class="who"><div class="av">{initials(title)}</div><div><h2>{title}</h2><div class="sub">{desc.strip()}</div>
+<div class="tags">{"".join(f'<span>{x}</span>' for x in tags)}</div></div></div>
 <div class="no">{UI["client_no"][lang]}<b>{no_of(cid)}</b></div></div>''', unsafe_allow_html=True)
 
 tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_portfolio"][lang],
