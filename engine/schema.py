@@ -92,6 +92,10 @@ class Statement(BaseModel):
 class PersonKYC(BaseModel):
     """Know your client (KYC) facts for one person. None = not asked yet."""
     profession: Optional[str] = None
+    job_status: Optional[Literal["cdi", "cdd", "interim", "civil_servant", "independent", "liberal", "company_owner",
+                                 "retired", "student", "unemployed", "other"]] = Field(None, description="Type of work contract")
+    employer: Optional[str] = None
+    job_since: Optional[int] = Field(None, description="Year the current job started")
     id_doc: Optional[Literal["id_card", "passport", "residence_permit"]] = None
     id_expiry: Optional[str] = Field(None, description="YYYY-MM-DD")
     address_proof: bool = False
@@ -120,6 +124,17 @@ class Property(BaseModel):
     owner: str = Field("joint", description="'joint', or the name of one person")
     via_sci: bool = Field(False, description="Held through a company (SCI): no 30% IFI allowance on a main home")
     rent_year: Optional[float] = Field(None, description="Rent received per year, before costs")
+
+
+class Business(BaseModel):
+    """Shares of a company owned by the household (not on the bank statement: typed by the advisor)."""
+    name: str
+    legal_form: str = "SAS"
+    share: float = Field(1.0, description="Part of the company owned, 0.51 for 51%")
+    value: float = Field(description="Value of the part owned")
+    owner: str = "joint"
+    runs_it: bool = Field(True, description="The owner works in the company (needed for professional asset rules)")
+    dutreil: bool = Field(False, description="A Dutreil commitment is signed")
 
 
 class Debt(BaseModel):
@@ -160,6 +175,12 @@ class RiskAnswers(BaseModel):
     finance_job: bool = False
     # B. Knowledge and experience, product by product
     products: list[ProductKnow] = Field(default_factory=list)
+    # G. Financial situation (ESMA guideline 3, para 37)
+    income_stability: int = Field(2, description="0 could fall a lot, 1 could fall a little, 2 stable, 3 should rise")
+    dependents: int = 0
+    big_expense: int = Field(0, description="Big expense within 5 years: 0 none, 1 home, 2 studies, 3 other")
+    wealth_share: int = Field(3, description="This money as a share of all wealth: 0 >50%, 1 25-50%, 2 10-25%, 3 <10%")
+    other_holdings: bool = False
     # C. Short test (so we do not rely only on what the client says)
     quiz: list[Optional[bool]] = Field(default_factory=list)
     # D. Goals and money needed soon
@@ -217,6 +238,8 @@ class ClientProfile(BaseModel):
     has_will: bool = False
     av_beneficiary: Literal["spouse", "children", "other"] = "spouse"
     real_estate: list[Property] = Field(default_factory=list)
+    businesses: list[Business] = Field(default_factory=list)
+    av_after_70: dict[str, float] = Field(default_factory=dict, description="Assurance-vie paid in after 70, by person")
     debts: list[Debt] = Field(default_factory=list)
     budget: Optional[Budget] = None
     risk: Optional[RiskAnswers] = None

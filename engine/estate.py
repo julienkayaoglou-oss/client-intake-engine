@@ -76,20 +76,28 @@ def prior_gifts_per_child(c: ClientFile, name: str, year: int) -> float:
 
 def estate_of(c: ClientFile, who: int) -> dict:
     person = c.profile.people[who]
-    estate, av, home = 0.0, 0.0, 0.0
+    estate, av, home, liquid, biz, biz_dutreil = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
     for a in c.statement.accounts if c.statement else []:
         part = _share(a.owner, person.name)
         if a.account_type in ("assurance_vie", "per"):
             av += a.total_value * part
         else:
             estate += a.total_value * part
+            liquid += a.total_value * part
+    for b in c.profile.businesses:
+        v = b.value * _share(b.owner, person.name)
+        estate += v
+        biz += v
+        if b.dutreil:
+            biz_dutreil += v
     for p in c.profile.real_estate:
         estate += p.value * _share(p.owner, person.name)
         if p.kind == "main_home" and not p.via_sci:
             home += p.value * _share(p.owner, person.name)
     debts = sum(d.remaining * _share(d.owner, person.name) for d in c.profile.debts)
+    after70 = min(c.profile.av_after_70.get(person.name, 0.0), av)
     return {"person": person, "estate": max(estate - debts, 0.0), "gross": estate, "debts": debts, "av": av,
-            "home": home}
+            "home": home, "liquid": liquid, "business": biz, "business_dutreil": biz_dutreil, "av_after70": after70}
 
 
 def options_for(c: ClientFile) -> list:
@@ -104,9 +112,12 @@ def options_for(c: ClientFile) -> list:
     return ["quarter", "usufruct"]
 
 
-def simulate(c: ClientFile, who: int = 0, option: str = "quarter", year: int = 2026) -> dict:
-    """option: see options_for(). Returns heirs with what they receive and the tax."""
+def simulate(c: ClientFile, who: int = 0, option: str = "quarter", year: int = 2026, dutreil: bool = False) -> dict:
+    """option: see options_for(). dutreil=True: as if a Dutreil commitment covered every company.
+    Returns heirs with what they receive and the tax."""
     e = estate_of(c, who)
+    if dutreil:
+        e["business_dutreil"] = e["business"]
     prof = c.profile
     kids = prof.children
     partner = prof.people[1 - who] if len(prof.people) > 1 else None
@@ -126,7 +137,10 @@ def simulate(c: ClientFile, who: int = 0, option: str = "quarter", year: int = 2
     if e["home"] and partner and union in ("marriage", "pacs"):
         home_cut = N("main_home_succession_allowance") * e["home"]
         notes.append("home_cut")
-    ratio = (estate - home_cut) / estate if estate else 1.0
+    dutreil_cut = N("dutreil")["exempt"] * e["business_dutreil"]
+    if dutreil_cut:
+        notes.append("dutreil")
+    ratio = max(estate - home_cut - dutreil_cut, 0) / estate if estate else 1.0
 
     shares = []          # (role, label, share of the estate, tax function)
     if married and prof.regime == "universelle":
@@ -196,6 +210,22 @@ def simulate(c: ClientFile, who: int = 0, option: str = "quarter", year: int = 2
     elif e["av"]:
         notes.append("av_other")
 
+    # Assurance-vie paid in after 70 (art. 757 B): one allowance shared by the beneficiaries who are taxed
+    post_share = e["av_after70"] / e["av"] if e["av"] else 0.0
+    taxed_benef = {k: v for k, v in av_to.items() if not (partner and k == partner.name and union in ("marriage", "pacs"))}
+    post_total = sum(v * post_share for v in taxed_benef.values())
+    allow70 = N("av_757b")
+    if e["av_after70"]:
+        notes.append("av70")
+
+    def split_av(label, av):
+        """(part taxed by 990 I, part added to the inheritance after the 757 B allowance)"""
+        post = av * post_share
+        if label not in taxed_benef:
+            return av - post, 0.0
+        my_allow = allow70 * post / post_total if post_total else 0.0
+        return av - post, max(post - my_allow, 0.0)
+
     prior = prior_gifts_per_child(c, e["person"].name, year)
     if prior:
         notes.append("recall")
@@ -206,14 +236,15 @@ def simulate(c: ClientFile, who: int = 0, option: str = "quarter", year: int = 2
         value = estate * share
         taxable = value * ratio
         av = av_to.get(label, 0.0)
+        av_pre, av_post = split_av(label, av)
         if role in ("marriage", "pacs"):
             tax = 0.0
         elif role == "cohabiting":
             allow, rate = N("other_heir_rate")
-            tax = max(taxable - allow, 0) * rate + av_tax_990i(av)
+            tax = max(taxable + av_post - allow, 0) * rate + av_tax_990i(av_pre)
         elif role == "child":
             extra = N("disabled_allowance") if (prof.disabled_child and label == 1) else 0.0
-            tax = ligne_directe_tax(taxable, prior, extra) + av_tax_990i(av)
+            tax = ligne_directe_tax(taxable + av_post, prior, extra) + av_tax_990i(av_pre)
         elif role == "parent":
             tax = ligne_directe_tax(taxable)
         elif role == "sibling":
@@ -227,7 +258,13 @@ def simulate(c: ClientFile, who: int = 0, option: str = "quarter", year: int = 2
     for label, av in av_to.items():
         if label not in named and av:
             role = union if partner and label == partner.name else "child"
-            tax = 0.0 if role in ("marriage", "pacs") else av_tax_990i(av)
+            av_pre, av_post = split_av(label, av)
+            if role in ("marriage", "pacs"):
+                tax = 0.0
+            elif role == "child":
+                tax = av_tax_990i(av_pre) + ligne_directe_tax(av_post, prior)
+            else:
+                tax = av_tax_990i(av_pre) + max(av_post - N("other_heir_rate")[0], 0) * N("other_heir_rate")[1]
             heirs.insert(0, {"who": label, "role": role, "estate": 0.0, "av": av, "tax": round(tax)})
     out["heirs"] = heirs
     out["total_tax"] = sum(h["tax"] or 0 for h in heirs)
@@ -235,4 +272,40 @@ def simulate(c: ClientFile, who: int = 0, option: str = "quarter", year: int = 2
     out["tax_rate"] = out["total_tax"] / out["received"] if out["received"] else 0.0
     out["prior"] = prior
     out["home_cut"] = home_cut
+    out["dutreil_cut"] = dutreil_cut
+    # Can the heirs pay the tax? Cash and investments in the estate, plus assurance-vie received
+    out["liquid"] = e["liquid"]
+    out["cash_short"] = out["total_tax"] > e["liquid"] + sum(h["av"] for h in heirs if h["role"] != "marriage")
     return out
+
+
+def two_deaths(c: ClientFile, who: int = 0, year: int = 2026) -> list:
+    """Married couple with children: total tax of the two deaths, for each choice of the surviving spouse.
+    Simplified: values do not change between the two deaths; usufruct ends at the second death without tax."""
+    prof = c.profile
+    if prof.union != "marriage" or not prof.children or len(prof.people) < 2:
+        return []
+    survivor = 1 - who
+    own = estate_of(c, survivor)
+    rows = []
+    for opt in options_for(c) or ["quarter"]:
+        first = simulate(c, who, opt, year)
+        spouse = next((h for h in first["heirs"] if h["role"] == "marriage"), None)
+        u = usufruct_share(prof.people[survivor].age)
+        full = 0.0
+        if spouse:
+            full = {"usufruct": 0.0, "dv_usufruct": 0.0, "dv_mix": 0.25 * first["estate"]}.get(opt, spouse["estate"])
+            full += spouse["av"]
+        second_estate = own["estate"] + full
+        kids = prof.children
+        prior = prior_gifts_per_child(c, prof.people[survivor].name, year)
+        per_child = second_estate / kids
+        av_child = own["av"] / kids if prof.av_beneficiary == "children" else 0.0
+        second = kids * (ligne_directe_tax(per_child, prior) + av_tax_990i(av_child))
+        rows.append({"option": opt, "first": first["total_tax"], "second": round(second), "total": first["total_tax"] + round(second),
+                     "usufruct_value": u})
+    best = min(rows, key=lambda r: r["total"])
+    for r in rows:
+        r["best"] = r is best
+    return rows
+

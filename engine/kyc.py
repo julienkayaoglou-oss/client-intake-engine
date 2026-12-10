@@ -41,7 +41,10 @@ def check(c: ClientFile, today: date = None) -> dict:
         if k and k.id_expiry and _expired(k.id_expiry, today):
             expired.append(p.name)
         items["identity"] += [("id", id_ok, first), ("address", bool(k and k.address_proof), first),
-                              ("job", bool(k and k.profession), first)]
+                              ("job", bool(k and k.profession), first), ("job_status", bool(k and k.job_status), first)]
+        if k and k.job_status == "company_owner":
+            mine = [b for b in pr.businesses if b.owner.lower() in ("joint", p.name.lower())]
+            items["identity"].append(("company", bool(mine), first))
         abroad = bool(k and any(r != "FR" for r in k.tax_residence))
         items["tax"] += [("residence", bool(k and k.tax_residence), first),
                          ("us", bool(k and k.us_person is not None), first)]

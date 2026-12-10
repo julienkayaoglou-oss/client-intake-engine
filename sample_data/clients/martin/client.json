@@ -12,6 +12,9 @@
         "country_of_work": "CH",
         "kyc": {
           "profession": "Analyste financière à Genève",
+          "job_status": "cdd",
+          "employer": "Banque Exemple Genève (fictive)",
+          "job_since": 2025,
           "id_doc": "id_card",
           "id_expiry": "2033-05-11",
           "tax_residence": [

@@ -21,16 +21,25 @@ The AI is switched off on the public demo, so it costs nothing.
 - **Balance sheet tab:** bank accounts + real estate - loans = net wealth; real estate wealth tax (IFI) estimate;
   monthly budget, what can be saved, debt ratio (35% bank limit) and safety cushion.
 - **Know the client tab:**
-  - *Personal map:* the family, what each person owns alone or together, the loans, and who receives each assurance-vie.
+  - *Personal map (interactive):* the family, what each person owns alone or together, companies, the loans, and who
+    receives each assurance-vie. Hover to light up the links, click for the details, buttons to hide a group. Plain SVG
+    and JavaScript, no outside library (`engine/worldmap.py`).
   - *KYC file:* identity, tax residence (CRS, FATCA), origin of the wealth and of the funds, politically exposed person,
-    sanctions check, family and heirs, with a "file complete" score and the list of what is missing (CMF L561-5 to L561-10).
-  - *Investor profile (MiFID II):* about 45 answers in 6 blocks that follow the ESMA 2022 guidelines (who the client is,
-    knowledge and experience per product family, a 6-question test, goals with horizons, risk, sustainability
+    sanctions check, job status (permanent or fixed-term contract, temp work, self-employed, company owner...), family and heirs, with a "file complete" score and the list of what is missing (CMF L561-5 to L561-10).
+  - *Investor profile (MiFID II):* about 50 answers in 7 blocks that follow the ESMA 2022 guidelines (who the client is,
+    financial situation and capacity for loss, knowledge and experience per product family, an 18-question test with
+    questions per product family (a wrong answer removes that family), goals with horizons, risk, sustainability
     preferences). Contradictions are listed. The most prudent answer wins. Risk of each line on the 1-7 scale, does the
     portfolio fit, and a draft suitability report (PDF).
 - **Inheritance tab:** if one person died today, who receives what and the tax: spouse options (with or without a
   donation au dernier vivant), blended family, universal community, no children (parents, brothers and sisters),
-  gifts of the last 15 years, 20% off the main home, assurance-vie by beneficiary; partner without protection is flagged.
+  gifts of the last 15 years, 20% off the main home, assurance-vie by beneficiary (before and after age 70), Dutreil
+  commitment on a company; partner without protection is flagged. Cash available to pay the tax. Both deaths compared
+  for each spouse option.
+- **Ideas to study for this client (`engine/strategy.py`):** chosen from the client's own facts: family SCI, holding,
+  Dutreil pact, gift of bare ownership, donation-partage, gifts now, dernier vivant, will, assurance-vie clause,
+  money to pay the tax. Each idea says why for this client, what to watch, and its sources. Always "to study with the
+  notary or a tax lawyer", never a decision.
 - **Fees, retirement, follow-up:** yearly fees and their cost over 10 years; retirement projection to age 95;
   reminders found in the documents (PEA 5 years, assurance-vie 8 years, age 70, 31 December) plus tasks, as a calendar file.
 - **Compare clients:** all clients side by side, sortable, with what each one owns.

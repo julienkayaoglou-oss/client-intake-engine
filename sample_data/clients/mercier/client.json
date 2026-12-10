@@ -12,6 +12,9 @@
         "country_of_work": "LU",
         "kyc": {
           "profession": "Ingénieur dans une banque à Luxembourg",
+          "job_status": "cdi",
+          "employer": "Banque Exemple Luxembourg (fictive)",
+          "job_since": 2011,
           "id_doc": "passport",
           "id_expiry": "2031-04-18",
           "address_proof": true,
@@ -34,6 +37,8 @@
         "country_of_work": "FR",
         "kyc": {
           "profession": "Professeure d'anglais",
+          "job_status": "civil_servant",
+          "job_since": 2003,
           "id_doc": "id_card",
           "id_expiry": "2029-09-02",
           "address_proof": true,
@@ -139,8 +144,25 @@
         true,
         true,
         false,
-        true
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
       ],
+      "income_stability": 2,
+      "dependents": 2,
+      "big_expense": 2,
+      "wealth_share": 2,
+      "other_holdings": false,
       "goals": [
         {
           "kind": "retirement",

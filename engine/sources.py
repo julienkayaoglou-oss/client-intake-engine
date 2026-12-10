@@ -491,6 +491,62 @@ SOURCES: dict[str, Number] = {
         url="https://bofip.impots.gouv.fr/doctrine/pgp/1767-PGP",
         checked=CHECKED,
     ),
+    # ---------------- Structuring ideas (SCI, holding, Dutreil, gifts) ----------------
+    "dutreil": Number(
+        value={"exempt": 0.75, "collective_years": 2, "individual_years": 6},
+        kind="law",
+        meaning="Company shares passed on to family: 75% of the value is free of gift and inheritance tax if the "
+                "family keeps them (2 years together, then 6 years each heir, since 21 Feb 2026) and one of them "
+                "runs the company. Since 2026, assets not used for the business are excluded.",
+        source="CGI art. 787 B, changed by the Loi de finances pour 2026 (notaires.fr)",
+        url="https://www.notaires.fr/fr/entreprise/transmission-reprise/dispositif-dutreil-et-transmission-dentreprise-familiale",
+        checked=CHECKED,
+    ),
+    "av_757b": Number(
+        value=30_500,
+        kind="law",
+        meaning="Assurance-vie paid in AFTER 70: one allowance of 30,500 € for all beneficiaries together; above it, "
+                "the payments (not the gains) are taxed like an inheritance. Spouse and PACS partner pay nothing.",
+        source="CGI art. 757 B (Que Choisir, 2025)",
+        url="https://www.quechoisir.org/actualite-primes-versees-sur-une-assurance-vie-apres-70-ans-du-flou-assume-dans-la-repartition-de-l-abattement-de-30-500-eur-n116166/",
+        checked=CHECKED,
+    ),
+    "apport_cession": Number(
+        value={"reinvest": 0.70, "years": 3, "keep_years": 5},
+        kind="law",
+        meaning="Selling a company through a holding: the tax on the gain is postponed if the holding reinvests 70% "
+                "of the price in business activities within 3 years and keeps them 5 years (Loi de finances 2026).",
+        source="CGI art. 150-0 B ter, changed by the Loi de finances pour 2026 (legifiscal.fr)",
+        url="https://www.legifiscal.fr/actualites-fiscales/4421-loi-finances-2026-durcissement-dispositif-apportcession.html",
+        checked=CHECKED,
+    ),
+    "sci_family": Number(
+        value="SCI",
+        kind="fact",
+        meaning="A family property company (SCI) lets parents give shares little by little within the allowances, "
+                "keep control as managers, give only the bare ownership, and avoid joint ownership between heirs.",
+        source="notaires.fr, La société civile immobilière familiale",
+        url="https://www.notaires.fr/fr/immobilier-fiscalite/fiscalite-et-gestion-du-patrimoine/la-societe-civile-immobiliere-familiale-sci",
+        checked=CHECKED,
+    ),
+    "donation_partage": Number(
+        value=31_865,
+        kind="law",
+        meaning="A donation-partage fixes the value of the gifts on the day of the gift: no new calculation at death, "
+                "fewer disputes. It can skip a generation (to grandchildren: 31,865 € allowance per grandparent).",
+        source="Code civil art. 1075 and following; CGI art. 790 B (notaires.fr)",
+        url="https://www.notaires.fr/fr/donation-succession/donation/succession-donation-partage-et-donation-transgenerationnelle?lang=en",
+        checked=CHECKED,
+    ),
+    "emergency_months_unstable": Number(
+        value=6,
+        kind="policy",
+        meaning="Safety cushion target when an income is not stable (fixed-term contract, temp work, self-employed): "
+                "6 months instead of 3",
+        source="Our choice: an irregular income needs a bigger cushion",
+        url="",
+        checked=CHECKED,
+    ),
     # ---------------- Know your client (KYC) and anti money laundering ----------------
     "kyc_identity": Number(
         value="CMF L561-5, R561-5",

@@ -292,8 +292,8 @@ def rule_emergency(c: ClientFile, lang="en") -> Optional[Flag]:
         return None
     return Flag("emergency", t("emerg.title", lang), "medium",
                 t("emerg.reason", lang, months=f"{e['months']:.1f}".replace(".", "," if lang != "en" else "."),
-                  target=N("emergency_months")),
-                t("emerg.talk", lang), ["emergency_months"])
+                  target=e["goal"]),
+                t("emerg.talk", lang), ["emergency_months"] + (["emergency_months_unstable"] if e["unstable"] else []))
 
 
 def rule_suitability(c: ClientFile, lang="en") -> Optional[Flag]:

@@ -37,6 +37,23 @@ QUESTIONS = {
                   "a": {"en": ["Secondary school", "Higher education", "Higher education in finance or economics"],
                         "fr": ["Lycée ou moins", "Études supérieures", "Études supérieures en finance ou en économie"],
                         "de": ["Schule", "Hochschule", "Hochschule in Finanzen oder Wirtschaft"]}},
+    "income_stability": {"block": "G", "q": _t("In the next 5 years, the client's income will probably...",
+                                              "Dans les 5 prochaines années, les revenus du client vont probablement...",
+                                              "In den nächsten 5 Jahren wird das Einkommen des Kunden wahrscheinlich..."),
+                         "a": {"en": ["Fall a lot", "Fall a little", "Stay stable", "Rise"],
+                               "fr": ["Baisser fortement", "Baisser un peu", "Rester stables", "Augmenter"],
+                               "de": ["Stark sinken", "Etwas sinken", "Stabil bleiben", "Steigen"]}},
+    "big_expense": {"block": "G", "q": _t("A big expense planned within 5 years?", "Une grosse dépense prévue d'ici 5 ans ?",
+                                         "Eine große Ausgabe in den nächsten 5 Jahren?"),
+                    "a": {"en": ["None", "Buying a home", "Children's studies", "Other"],
+                          "fr": ["Aucune", "Achat d'un logement", "Études des enfants", "Autre"],
+                          "de": ["Keine", "Wohnungskauf", "Studium der Kinder", "Andere"]}},
+    "wealth_share": {"block": "G", "q": _t("This money is what share of all the client's wealth?",
+                                          "Cet argent représente quelle part de tout le patrimoine du client ?",
+                                          "Welchen Anteil am Gesamtvermögen hat dieses Geld?"),
+                     "a": {"en": ["More than half", "25 to 50%", "10 to 25%", "Less than 10%"],
+                           "fr": ["Plus de la moitié", "25 à 50 %", "10 à 25 %", "Moins de 10 %"],
+                           "de": ["Mehr als die Hälfte", "25 bis 50 %", "10 bis 25 %", "Unter 10 %"]}},
     "liquidity": {"block": "D", "q": _t("Part of the money that may be needed within 2 years",
                                        "Part de l'argent dont le client peut avoir besoin d'ici 2 ans",
                                        "Anteil des Geldes, der in 2 Jahren gebraucht werden kann"),
@@ -106,17 +123,40 @@ TRADES = _t(["None", "1 to 5", "6 to 20", "More than 20"], ["Aucune", "1 à 5", 
             ["Keine", "1 bis 5", "6 bis 20", "Mehr als 20"])
 
 # C. Short test (answer True or False). Checks basic notions (ESMA guideline 4, paras 46-47).
-QUIZ = [
-    (_t("A share can lose all its value.", "Une action peut perdre toute sa valeur.", "Eine Aktie kann ihren ganzen Wert verlieren."), True),
-    (_t("A bond can never lose value.", "Une obligation ne peut jamais perdre de valeur.", "Eine Anleihe kann nie an Wert verlieren."), False),
+QUIZ = [   # (question, right answer, product family it checks; "basics" = everyone)
+    (_t("A share can lose all its value.", "Une action peut perdre toute sa valeur.", "Eine Aktie kann ihren ganzen Wert verlieren."), True, "basics"),
+    (_t("A bond can never lose value.", "Une obligation ne peut jamais perdre de valeur.", "Eine Anleihe kann nie an Wert verlieren."), False, "basics"),
     (_t("A higher expected return comes with a higher risk.", "Un rendement espéré plus élevé va avec un risque plus élevé.",
-        "Eine höhere erwartete Rendite geht mit höherem Risiko einher."), True),
+        "Eine höhere erwartete Rendite geht mit höherem Risiko einher."), True, "basics"),
     (_t("A fund of 50 companies is usually less risky than one share.", "Un fonds de 50 sociétés est en général moins risqué qu'une seule action.",
-        "Ein Fonds mit 50 Firmen ist meist weniger riskant als eine einzelne Aktie."), True),
+        "Ein Fonds mit 50 Firmen ist meist weniger riskant als eine einzelne Aktie."), True, "basics"),
     (_t("The capital of a structured product is always protected.", "Le capital d'un produit structuré est toujours protégé.",
-        "Das Kapital eines strukturierten Produkts ist immer geschützt."), False),
+        "Das Kapital eines strukturierten Produkts ist immer geschützt."), False, "basics"),
     (_t("When interest rates rise, existing bonds lose value.", "Quand les taux montent, les obligations existantes perdent de la valeur.",
-        "Wenn die Zinsen steigen, verlieren bestehende Anleihen an Wert."), True),
+        "Wenn die Zinsen steigen, verlieren bestehende Anleihen an Wert."), True, "basics"),
+    (_t("A bond usually pays a fixed interest until it ends.", "Une obligation verse en général un intérêt fixe jusqu'à son échéance.",
+        "Eine Anleihe zahlt meist bis zum Ende einen festen Zins."), True, "bonds"),
+    (_t("If the issuer goes bankrupt, part of the capital can be lost.", "Si l'émetteur fait faillite, on peut perdre une partie du capital.",
+        "Wenn der Emittent pleitegeht, kann Kapital verloren gehen."), True, "bonds"),
+    (_t("A dividend is guaranteed every year.", "Un dividende est garanti chaque année.", "Eine Dividende ist jedes Jahr garantiert."), False, "shares"),
+    (_t("A share price can fall even when the company makes a profit.", "Le cours d'une action peut baisser même si l'entreprise fait des bénéfices.",
+        "Ein Aktienkurs kann fallen, auch wenn die Firma Gewinn macht."), True, "shares"),
+    (_t("An ETF follows an index, for example the CAC 40.", "Un ETF suit un indice, par exemple le CAC 40.",
+        "Ein ETF bildet einen Index ab, zum Beispiel den CAC 40."), True, "funds"),
+    (_t("A fund's fees make no difference over the long term.", "Les frais d'un fonds ne changent rien sur le long terme.",
+        "Die Gebühren eines Fonds spielen langfristig keine Rolle."), False, "funds"),
+    (_t("SCPI shares can be sold at any time, without delay.", "Les parts de SCPI se revendent à tout moment, sans délai.",
+        "SCPI-Anteile kann man jederzeit ohne Wartezeit verkaufen."), False, "scpi"),
+    (_t("The income of an SCPI depends on the rents it receives.", "Le revenu d'une SCPI dépend des loyers encaissés.",
+        "Der Ertrag einer SCPI hängt von den Mieteinnahmen ab."), True, "scpi"),
+    (_t("A structured product can end early, depending on an index.", "Un produit structuré peut s'arrêter avant son terme selon un indice.",
+        "Ein strukturiertes Produkt kann je nach Index vorzeitig enden."), True, "structured"),
+    (_t("Its protection depends on the strength of the bank that issued it.", "Sa protection dépend de la solidité de la banque qui l'émet.",
+        "Sein Schutz hängt von der Stärke der ausgebenden Bank ab."), True, "structured"),
+    (_t("Money in private equity is often locked for 8 to 10 years.", "L'argent placé en private equity est souvent bloqué 8 à 10 ans.",
+        "Geld in Private Equity ist oft 8 bis 10 Jahre gebunden."), True, "private_equity"),
+    (_t("With leverage, one can lose more than the money put in.", "Avec un effet de levier, on peut perdre plus que la mise de départ.",
+        "Mit Hebel kann man mehr als den Einsatz verlieren."), True, "derivatives"),
 ]
 GOALS = {"protect": _t("Protect the capital", "Protéger le capital", "Kapital schützen"),
          "income": _t("Extra income", "Revenus complémentaires", "Zusatzeinkommen"),
@@ -149,9 +189,20 @@ CUSHION_CAP = 3          # our choice: without a safety cushion, not more than B
 LEVEL = {k: lvl for k, _, lvl in FAMILIES}
 
 
-def quiz_score(r: RiskAnswers):
-    answered = [(a, QUIZ[i][1]) for i, a in enumerate(r.quiz[:len(QUIZ)]) if a is not None]
+def quiz_score(r: RiskAnswers, family: str = None):
+    answered = [(a, QUIZ[i][1]) for i, a in enumerate(r.quiz[:len(QUIZ)])
+                if a is not None and (family is None or QUIZ[i][2] == family)]
     return sum(a == ok for a, ok in answered), len(answered)
+
+
+def family_checks(r: RiskAnswers) -> dict:
+    """For each product family the client says they know: True (test right), False (a wrong answer), None (not tested)."""
+    out = {}
+    for p in r.products:
+        if p.knows and LEVEL.get(p.family, 0) >= 1:
+            right, n = quiz_score(r, p.family)
+            out[p.family] = None if n == 0 else right == n
+    return out
 
 
 def knowledge(r: RiskAnswers) -> dict:
@@ -162,13 +213,16 @@ def knowledge(r: RiskAnswers) -> dict:
     declared = max(known, default=0)
     e = max((p.years for p in r.products if p.invested and LEVEL.get(p.family, 0) >= 2), default=0)
     right, n = quiz_score(r)
-    test_ok = None if n == 0 else right / n >= 0.5
-    k = declared
+    b_right, b_n = quiz_score(r, "basics")
+    test_ok = None if b_n == 0 else b_right / b_n >= 0.5
+    checks = family_checks(r)
+    k = max([LEVEL.get(p.family, 0) for p in r.products if p.knows and checks.get(p.family) is not False], default=0)
     if test_ok is False:
         k = min(k, 1)                          # what the client says is not confirmed by the test
     elif test_ok and (r.finance_job or r.education == 2) and right == n:
         k = max(k, 2)
-    return {"declared": declared, "k": k, "e": e, "test_ok": test_ok, "right": right, "n": n}
+    return {"declared": declared, "k": k, "e": e, "test_ok": test_ok, "right": right, "n": n, "checks": checks,
+            "failed": [f for f, ok in checks.items() if ok is False]}
 
 
 def contradictions(r: RiskAnswers, kn: dict = None) -> list:
@@ -188,6 +242,12 @@ def contradictions(r: RiskAnswers, kn: dict = None) -> list:
         out.append("liquidity_horizon")
     if kn["declared"] == 3 and kn["e"] == 0 and r.products:
         out.append("complex_no_exp")
+    if kn.get("failed") and "know_test" not in out:
+        out.append("family_test")
+    if r.big_expense and r.horizon >= 3:
+        out.append("expense_horizon")
+    if r.wealth_share == 0 and r.loss == 3:
+        out.append("share_loss")
     return out
 
 
@@ -198,6 +258,10 @@ def profile(r: RiskAnswers, cushion_ok: bool = True) -> dict:
             "liquidity": LIQUIDITY_CAP[r.liquidity]}
     if not cushion_ok:
         caps["capacity"] = CUSHION_CAP
+    if r.wealth_share == 0:
+        caps["wealth_share"] = CUSHION_CAP
+    if r.income_stability == 0:
+        caps["income"] = CUSHION_CAP
     level = min([base] + list(caps.values()))
     limited_by = [k for k, v in caps.items() if v == level and v < base]
     return {"level": level, "base": base, "caps": caps, "limited_by": limited_by, "max_sri": MAX_SRI[level],
@@ -206,7 +270,7 @@ def profile(r: RiskAnswers, cushion_ok: bool = True) -> dict:
 
 def answered(r: RiskAnswers) -> int:
     """How many answers the questionnaire holds (to show it is complete)."""
-    return (len(QUESTIONS) + 1 + 4 * len(r.products) + sum(a is not None for a in r.quiz) + 2 * len(r.goals)
+    return (len(QUESTIONS) + 3 + 3 * len(r.products) + sum(a is not None for a in r.quiz) + 2 * len(r.goals)
             + len(r.esg_pai))
 
 

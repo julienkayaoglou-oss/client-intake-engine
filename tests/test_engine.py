@@ -347,3 +347,63 @@ def test_personal_map_and_texts():
         assert set(UI["est_notes"][lang]) == set(UI["est_notes"]["en"])
         assert set(UI["pro_contra"][lang]) == set(UI["pro_contra"]["en"])
         assert set(UI["kyc_items"][lang]) == set(UI["kyc_items"]["en"])
+
+
+def test_interactive_map_has_every_asset_and_link():
+    from engine.ui_text import UI
+    from engine.worldmap import graph, html
+    for lang in ("en", "fr", "de"):
+        ui = {k: UI[k][lang] for k in UI if k.startswith("map_")}
+        ui.update(union_opts=UI["union_opts"][lang], regime_opts=UI["regime_opts"][lang])
+        for cid in ("mercier", "durand", "martin"):
+            c = ClientFile(**load(cid))
+            g = graph(c, lang, ui, UI["re_kinds"][lang], {}, UI["kyc_job_opts"][lang])
+            ids = {n["id"] for n in g["nodes"]}
+            assert all(l["a"] in ids and l["b"] in ids for l in g["links"])
+            assert len([n for n in g["nodes"] if n["col"] == "assets"]) == (
+                len(c.statement.accounts) + len(c.profile.real_estate) + len(c.profile.businesses))
+            page = html(g, {"hint": "h", "family": "f", "fin": "a", "re": "r", "biz": "b", "loans": "l",
+                            "cols": UI["map_cols"][lang]})
+            assert "__" not in page.split("<script>")[1].split("const STY")[0]
+        assert set(UI["strat"][lang]) == set(UI["strat"]["en"])
+
+
+def test_job_status_in_kyc_and_unstable_income_cushion():
+    from engine import kyc, wealth
+    c = ClientFile(**load("martin"))  # Léa: fixed-term contract (CDD)
+    assert wealth.unstable_income(c) and wealth.cushion_months(c) == 6
+    m = ClientFile(**load("mercier"))
+    assert wealth.cushion_months(m) == 3
+    m.profile.people[0].kyc.job_status = None
+    assert any(k == "job_status" for _, k, _ in kyc.check(m)["missing"])
+    m.profile.people[0].kyc.job_status = "company_owner"
+    assert any(k == "company" for _, k, _ in kyc.check(m)["missing"])
+
+
+def test_questionnaire_failed_family_test_is_flagged():
+    from engine import suitability as suit
+    d = ClientFile(**load("durand"))  # one wrong answer on funds
+    k = suit.knowledge(d.profile.risk)
+    assert k["failed"] and "family_test" in suit.contradictions(d.profile.risk)
+
+
+def test_dutreil_av_after_70_and_two_deaths():
+    from engine import estate as est
+    d = ClientFile(**load("durand"))
+    d.profile.dernier_vivant = False
+    base = est.simulate(d, 0)
+    pact = est.simulate(d, 0, dutreil=True)
+    assert pact["total_tax"] < base["total_tax"] and "dutreil" in pact["notes"]
+    assert "av70" in base["notes"]
+    rows = est.two_deaths(ClientFile(**load("mercier")), 0)
+    assert sum(r["best"] for r in rows) == 1
+    best = next(r for r in rows if r["best"])
+    assert all(best["total"] <= r["total"] for r in rows)
+
+
+def test_structuring_ideas_follow_the_situation():
+    from engine.strategy import ideas
+    keys = lambda cid: {i["key"] for i in ideas(ClientFile(**load(cid)))}
+    durand, lea = keys("durand"), keys("martin")
+    assert {"dutreil", "holding", "sci", "donation_partage", "av_after_70"} <= durand
+    assert "single_av" in lea and "sci" not in lea and "dutreil" not in lea

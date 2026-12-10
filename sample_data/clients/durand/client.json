@@ -12,6 +12,7 @@
         "country_of_work": null,
         "kyc": {
           "profession": "Retraité, ancien chirurgien",
+          "job_status": "retired",
           "id_doc": "id_card",
           "id_expiry": "2030-01-15",
           "address_proof": true,
@@ -34,6 +35,7 @@
         "country_of_work": null,
         "kyc": {
           "profession": "Retraitée, ancienne pharmacienne",
+          "job_status": "retired",
           "id_doc": "passport",
           "id_expiry": "2028-06-30",
           "address_proof": true,
@@ -122,8 +124,25 @@
         true,
         true,
         false,
-        false
+        false,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
       ],
+      "income_stability": 2,
+      "dependents": 0,
+      "big_expense": 0,
+      "wealth_share": 2,
+      "other_holdings": true,
       "goals": [
         {
           "kind": "income",
@@ -146,6 +165,20 @@
       "date": "2026-11-30"
     },
     "dernier_vivant": true,
+    "businesses": [
+      {
+        "name": "Clinique Exemple (fictive)",
+        "legal_form": "SAS",
+        "share": 0.35,
+        "value": 900000,
+        "owner": "Bernard Durand",
+        "runs_it": false,
+        "dutreil": false
+      }
+    ],
+    "av_after_70": {
+      "Bernard Durand": 100000
+    },
     "gifts": [
       {
         "year": 2018,

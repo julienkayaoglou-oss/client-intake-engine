@@ -29,11 +29,27 @@ def debts_total(c: ClientFile) -> float:
     return sum(d.remaining for d in c.profile.debts)
 
 
+def business_total(c: ClientFile) -> float:
+    return sum(b.value for b in c.profile.businesses)
+
+
 def net_wealth(c: ClientFile) -> dict:
-    fin, re_, debt = financial_total(c), real_estate_total(c), debts_total(c)
-    gross = fin + re_
-    return {"financial": fin, "real_estate": re_, "debts": debt, "gross": gross, "net": gross - debt,
+    fin, re_, debt, biz = financial_total(c), real_estate_total(c), debts_total(c), business_total(c)
+    gross = fin + re_ + biz
+    return {"financial": fin, "real_estate": re_, "business": biz, "debts": debt, "gross": gross, "net": gross - debt,
             "re_share": re_ / gross if gross else 0.0}
+
+
+UNSTABLE = ("cdd", "interim", "independent", "liberal", "company_owner", "unemployed")
+
+
+def unstable_income(c: ClientFile) -> list:
+    """People whose income is not a permanent salary or a pension."""
+    return [p.name for p in c.profile.people if p.kyc and p.kyc.job_status in UNSTABLE]
+
+
+def cushion_months(c: ClientFile) -> int:
+    return N("emergency_months_unstable") if unstable_income(c) else N("emergency_months")
 
 
 def _scale(amount: float, brackets: list) -> float:
@@ -94,4 +110,6 @@ def emergency(c: ClientFile, cash: float) -> dict | None:
         return None
     monthly = b.spending_month + loan_payments(c)
     months = cash / monthly if monthly else 0.0
-    return {"months": months, "target": N("emergency_months") * monthly, "ok": months >= N("emergency_months")}
+    goal = cushion_months(c)
+    return {"months": months, "target": goal * monthly, "ok": months >= goal, "goal": goal,
+            "unstable": unstable_income(c)}
