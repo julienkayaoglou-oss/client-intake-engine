@@ -55,7 +55,7 @@ PASSWORD = os.getenv("APP_PASSWORD", "")
 st.markdown("""
 <style>
 /* One font, one accent colour, lots of white space. */
-:root {--ink:#1d2320; --muted:#6b736f; --line:#e7e9e6; --soft:#f5f6f4; --green:#16775c; --mint:#eaf4ef;
+:root {--ink:#1d2320; --muted:#6b736f; --line:#e7e9e6; --soft:#f5f6f4; --green:#3d4fb8; --mint:#eaf4ef;
        --red:#c0392b; --redbg:#fbeceA; --amber:#a86400; --amberbg:#fbf3e3; --okgreen:#2e7d46;
        --font:"Plus Jakarta Sans",sans-serif;}
 .block-container {padding-top: 2.6rem; max-width: 1180px;}
@@ -173,18 +173,18 @@ LOOKS = {
 """,
     # D: between A and B. Soft mint page, a light green band on top, pastel number cards.
     "d": """
-.stApp, [data-testid="stHeader"] {background:#f3f8f5;}
-.hello, .chead {background:linear-gradient(0deg,#d9efe3,#d9efe3); border:none; border-radius:18px;}
+.stApp, [data-testid="stHeader"] {background:#f6f7fc;}
+.hello, .chead {background:linear-gradient(0deg,#e3e7fb,#e3e7fb); border:none; border-radius:18px;}
 .hello {padding:1.5rem 1.8rem;}
 .chead {padding:1.3rem 1.6rem;}
-.hello h1, .chead h2 {color:#0f5c46;}
-.hello p, .chead .sub, .chead .no {color:#3f6b5c;}
+.hello h1, .chead h2 {color:#2b3893;}
+.hello p, .chead .sub, .chead .no {color:#4f5a8f;}
 .stats div {background:rgba(255,255,255,.75);}
 .chead .tags > span {background:rgba(255,255,255,.75);}
 .chead .cc {background:#fff;}
 .chead .av {background:#fff !important;}
-.kpi:nth-child(5n+1) {background:#e3f3ea; border-color:transparent;}
-.kpi:nth-child(5n+2) {background:#e6eefb; border-color:transparent;}
+.kpi:nth-child(5n+1) {background:#e6eefb; border-color:transparent;}
+.kpi:nth-child(5n+2) {background:#e3f3ea; border-color:transparent;}
 .kpi:nth-child(5n+3) {background:#f0eafa; border-color:transparent;}
 .kpi:nth-child(5n+4) {background:#fcf1dc; border-color:transparent;}
 .kpi:nth-child(5n+5) {background:#fde9e3; border-color:transparent;}
@@ -205,7 +205,7 @@ LOOKS = {
 """,
 }
 st.markdown(f"<style>{LOOKS.get(LOOK, LOOKS['a'])}</style>", unsafe_allow_html=True)
-AV = [("#e3f3ea", "#16775c"), ("#fde9e3", "#c2412b"), ("#e6eefb", "#2a5ea8"), ("#f0eafa", "#6a4fa0"), ("#fcf1dc", "#a86400")]
+AV = [("#e6e9fb", "#3d4fb8"), ("#e3f3ea", "#16775c"), ("#fde9e3", "#c2412b"), ("#e6eefb", "#2a5ea8"), ("#f0eafa", "#6a4fa0"), ("#fcf1dc", "#a86400")]
 
 
 # ---------------------------------------------------------------------------

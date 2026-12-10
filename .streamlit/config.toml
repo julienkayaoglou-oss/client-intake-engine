@@ -1,6 +1,6 @@
 [theme]
 base = "light"
-primaryColor = "#16775c"
+primaryColor = "#3d4fb8"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f5f6f4"
 textColor = "#1d2320"
@@ -10,8 +10,8 @@ codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mo
 baseRadius = "10px"
 borderColor = "#e7e9e6"
 showWidgetBorder = true
-linkColor = "#16775c"
+linkColor = "#3d4fb8"
 
 [theme.sidebar]
-backgroundColor = "#f7f8f6"
-secondaryBackgroundColor = "#eef0ed"
+backgroundColor = "#f6f7fc"
+secondaryBackgroundColor = "#eceefa"
