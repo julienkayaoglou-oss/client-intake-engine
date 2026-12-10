@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 from engine.brief import quick_brief
 from engine.countries import COUNTRIES, COUNTRY_CHOICES
 from engine.i18n import LANGS, country, money, pct, t
-from engine import livenews, market as mkt, strategy
+from engine import incometax as itx, livenews, market as mkt, strategy
 from engine.presentation import build_pdf, build_pptx
 from engine.portfolio import MARKETS, SECTORS, annual_income, apply_live, positions_table
 from engine import simulate as sim
@@ -127,6 +127,15 @@ h1, h2, h3, h4 {font-family:var(--font); font-weight:600; letter-spacing:-0.015e
 .legend td.num {text-align:right; white-space:nowrap; color:#333; font-variant-numeric:tabular-nums;}
 .legend .sw {display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; vertical-align:0;}
 .ctitle2 {font-size:1rem; font-weight:600; color:var(--ink);}
+.ledger {width:100%; border-collapse:collapse; font-size:.92rem; margin:.2rem 0 .3rem 0;}
+.ledger td {padding:.38rem .2rem; border-bottom:1px solid var(--line);}
+.ledger td.a {text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; width:10.5rem;}
+.ledger tr.sub td {color:var(--muted); font-size:.85rem;}
+.ledger tr.sub td:first-child {padding-left:1.1rem;}
+.ledger tr.tot td {font-weight:600; color:var(--ink); border-bottom:none; border-top:2px solid #c9cff3;}
+.stepno {display:inline-flex; align-items:center; justify-content:center; width:1.7rem; height:1.7rem; border-radius:50%;
+         background:#2f3c96; color:#fff; font-weight:600; font-size:.85rem; margin-right:.6rem;}
+.steph {font-size:1.05rem; font-weight:600; color:var(--ink); display:flex; align-items:center; margin:.1rem 0 .2rem 0;}
 .section {font-size:1.15rem; font-weight:600; color:var(--ink); margin:1.6rem 0 .7rem 0;}
 </style>
 """, unsafe_allow_html=True)
@@ -1018,14 +1027,18 @@ with exp_col.popover(UI["deck_btn"][lang], icon=":material/slideshow:", width="s
         st.download_button("PDF", pdf_bytes, f"{fname}.pdf", icon=":material/download:", width="stretch",
                            mime="application/pdf")
 # After a save, stay on the tab where the advisor was (labels with counts can change after a save).
-_tab_labels = [UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_bilan"][lang],
+_tab_labels = [UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_bilan"][lang], UI["t_tax"][lang],
                UI["t_portfolio"][lang], UI["t_know"][lang], f"{UI['t_news'][lang]} ({len(news_items)})",
                UI["t_sim"][lang], UI["t_estate"][lang], UI["t_brief2"][lang], UI["t_file"][lang]]
 _goto = st.session_state.get(f"tab_{cid}")
-_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[4], "kyc": _tab_labels[4],
-                "follow": _tab_labels[8]}.get(_goto)
+_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[5], "kyc": _tab_labels[5],
+                "follow": _tab_labels[9]}.get(_goto) or (_tab_labels[3] if str(_goto).startswith("tax") else None)
 tabs = st.tabs(_tab_labels, default=_tab_default)
-T_OVERVIEW, T_FLAGS, T_BILAN, T_PORTFOLIO, T_KNOW, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
+T_OVERVIEW, T_FLAGS, T_BILAN, T_TAX, T_PORTFOLIO, T_KNOW, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
+with T_TAX:
+    _txt = UI["tx_t"][lang]
+    _txd = {"tax_rent": _txt[1], "tax_work": _txt[2], "tax_family": _txt[3], "tax_credits": _txt[4]}.get(_goto)
+    TX_STEP, TX_RENT, TX_WORK, TX_FAM, TX_CRED, TX_PAS = st.tabs(_txt, default=_txd)
 with T_KNOW:
     T_MAP, T_KYC, T_PRO = st.tabs([UI["t_map"][lang], f'{UI["t_kyc"][lang]} ({pct(kyc_r["score"], lang)})', UI["t_profile"][lang]],
                                   default={"profile": UI["t_profile"][lang],
@@ -2074,6 +2087,338 @@ with T_SIM:
         st.caption(UI["ret_note"][lang].format(p=suit.PROFILES[lvl][lang], r=rate_txt(N("projection_returns")[lvl], lang)))
 
 # ---- INHERITANCE MAP ---------------------------------------------------------
+# ---- INCOME TAX: the method of a tax course, step by step ------------------
+def ledger(rows):
+    """rows: (label, amount text, style) with style "", "sub" or "tot" -> a small aligned table."""
+    body = "".join(f'<tr class="{k}"><td>{lbl}</td><td class="a">{v}</td></tr>' for lbl, v, k in rows)
+    st.markdown(f'<table class="ledger">{body}</table>', unsafe_allow_html=True)
+
+
+def dec(x, lang, d=2):
+    s = f"{x:,.{d}f}"
+    return s.replace(",", " ").replace(".", ",") if lang == "fr" else (
+        s.replace(",", "X").replace(".", ",").replace("X", ".") if lang == "de" else s)
+
+
+def step(no, i):
+    title, why = UI["tx_steps"][lang][i]
+    st.markdown(f'<div class="steph"><span class="stepno">{no}</span>{title}</div>', unsafe_allow_html=True)
+    st.caption(why)
+
+
+def tax_save(new: dict, tab: str):
+    cur = dict(base["profile"].get("tax") or {})
+    cur.update(new)
+    save_profile("tax", cur, tab)
+
+
+_tin = profile.tax
+_L = UI["tx_l"][lang]
+_country = lambda code: country(code, lang) if code else ""
+with TX_STEP:
+    R = itx.compute(client)
+    st.caption(UI["tx_intro"][lang])
+    ks, kss = UI["tx_kpi"][lang], UI["tx_kpi_sub"][lang]
+    kpi_cards([(ks[0], money(R["total"], lang), kss[0], False),
+               (ks[1], pct(R["formula"]["rate"], lang), kss[1], False),
+               (ks[2], pct(R["average"], lang, 1), kss[2], False),
+               (ks[3], money(R["ps_capital"] + R["ps_rent"], lang), kss[3], False)], cols=4)
+    if R["notice"] is not None:
+        st.caption(UI["tx_notice"][lang].format(n=money(R["notice"], lang), d=money(R["total"] - R["notice"], lang)))
+    # 0. parts
+    with st.container(border=True):
+        step(1, 0)
+        pdx = R["parts"]
+        rows = []
+        for k_, v_ in pdx["lines"]:
+            lbl = (_L["base2"] if v_ == 2 else _L["base1"]) if k_ == "base" else _L[k_].format(n=pdx["kids"])
+            rows.append((lbl, f"{v_:g}", "sub"))
+        rows.append((_L["parts"], f'{R["n"]:g}', "tot"))
+        ledger(rows)
+        if pdx["avis"] is not None and abs(pdx["avis"] - R["n"]) > 1e-9:
+            st.caption(_L["parts_avis"].format(n=f'{pdx["avis"]:g}'))
+    # 1. categories
+    with st.container(border=True):
+        step(2, 1)
+        rows = []
+        for nm, sx in R["salaries"].items():
+            if sx["gross"]:
+                rows += [(_L["sal"].format(n=nm), money(sx["gross"], lang), ""),
+                         ("− " + (_L["real"] if sx["used"] == "real" else _L["flat"]), money(-sx["deduction"], lang), "sub")]
+        if R["foreign"]["gross"]:
+            rows += [(_L["foreign"].format(c=_country(R["foreign_country"])), money(R["foreign"]["gross"], lang), ""),
+                     ("− " + _L["flat"], money(-R["foreign"]["deduction"], lang), "sub")]
+        if R["pensions"]["gross"]:
+            rows.append((_L["pensions"], money(R["pensions"]["net"], lang), ""))
+        rr = R["rent"]
+        if rr["regime"] != "none":
+            key_ = {"micro": "rent_micro", "real": "rent_real", "avis": "rent_avis"}[rr["regime"]]
+            rows.append((_L[key_], money(max(rr["net"] + rr["global_cut"], 0), lang), ""))
+            if rr["global_cut"]:
+                rows.append((_L["rent_cut"], money(-rr["global_cut"], lang), "sub"))
+        if R["cats"]["other"]:
+            rows.append((_L["other"], money(R["cats"]["other"], lang), ""))
+        rows.append((_L["rbg"], money(R["rbg"], lang), "tot"))
+        ledger(rows)
+    # 2. RBG -> RNI
+    with st.container(border=True):
+        step(3, 2)
+        rows = [(_L["rbg"], money(R["rbg"], lang), "")]
+        if R["notice_charges"]:
+            rows.append(("− " + _L["charges_n"], money(-R["notice_charges"], lang), "sub"))
+        if R["alimony"]:
+            rows.append(("− " + _L["alimony"], money(-R["alimony"], lang), "sub"))
+        if R["elderly"]:
+            rows.append(("− " + _L["elderly"], money(-R["elderly"], lang), "sub"))
+        rows.append((_L["rni"], money(R["rni"], lang), "tot"))
+        ledger(rows)
+    # 3. scale
+    with st.container(border=True):
+        step(4, 3)
+        f_ = R["formula"]
+        ledger([(_L["qf"].format(r=money(R["rni"], lang), n=f'{R["n"]:g}'), money(f_["qf"], lang), ""),
+                (_L["tmi"], pct(f_["rate"], lang), ""),
+                (_L["formula"].format(r=money(R["rni"], lang), t=dec(f_["rate"], lang), k=dec(f_["k"], lang) + " €",
+                                      n=f'{R["n"]:g}'), "", "sub"),
+                (_L["gross"], money(R["gross"], lang), "tot")])
+    # 4. cap and décote
+    with st.container(border=True):
+        step(5, 4)
+        rows = [(_L["gross"], money(R["gross"], lang), "")]
+        if R["n"] > R["parts"]["base"]:
+            rows += [(_L["without"], money(R["without_qf"], lang), "sub"),
+                     (_L["advantage"], money(R["advantage"], lang), "sub"),
+                     (_L["allowed"], money(R["allowed"], lang), "sub"),
+                     (_L["capped"] if R["capped"] else _L["not_capped"], money(R["after_qf"], lang), "")]
+        if R["decote"]:
+            rows.append(("− " + _L["decote"].format(l=money(R["decote_limit"], lang)), money(-R["decote"], lang), "sub"))
+        rows.append((_L["after"], money(R["after_decote"], lang), "tot"))
+        ledger(rows)
+    # 5. foreign, reductions, credits
+    with st.container(border=True):
+        step(6, 5)
+        rows = [(_L["after"], money(R["after_decote"], lang), "")]
+        if R["foreign_credit"]:
+            rows.append(("− " + _L["fcredit"], money(-R["foreign_credit"], lang), "sub"))
+        for k_ in ("school", "gifts", "home", "child"):
+            if R[k_]:
+                rows.append(("− " + _L[k_], money(-R[k_], lang), "sub"))
+        if R["niches_cut"]:
+            rows.append(("+ " + _L["niches"], money(R["niches_cut"], lang), "sub"))
+        rows.append((_L["ir"], money(R["ir_scale"], lang), "tot"))
+        ledger(rows)
+    # 6. investments
+    with st.container(border=True):
+        step(7, 6)
+        rows = [(_L["ir"], money(R["ir_scale"], lang), "")]
+        if R["rcm"]:
+            rows.append((_L["rcm"], money(R["rcm"], lang), "sub"))
+        if R["gains"]:
+            rows.append((_L["gains"], money(R["gains"], lang), "sub"))
+        rows.append(("+ " + _L["pfu"], money(R["pfu_ir"], lang), ""))
+        rows.append((_L["total"], money(R["total"], lang), "tot"))
+        ledger(rows)
+        ledger([(_L["ps_c"], money(R["ps_capital"], lang), "sub"), (_L["ps_r"], money(R["ps_rent"], lang), "sub")])
+    st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(
+        f"[{SOURCES[k].source}]({SOURCES[k].url})" for k in
+        ("tax_brackets_2026", "salary_deduction", "qf_caps", "decote", "foreign_income_credit", "pfu_rate")))
+
+with TX_RENT:
+    st.caption(UI["rf_help"][lang])
+    fi = UI["rf_in"][lang]
+    _rg0 = _tin.rent_gross if _tin.rent_gross is not None else float(
+        sum(p.rent_year or 0 for p in profile.real_estate if p.kind == "rental"))
+    with st.container(border=True):
+        r1, r2 = st.columns(2)
+        rg = r1.number_input(fi[0], 0.0, value=float(_rg0), step=500.0, format="%.0f", key=f"{cid}_rf_g")
+        rc = r2.number_input(fi[1], 0.0, value=float(_tin.rent_costs), step=100.0, format="%.0f", key=f"{cid}_rf_c")
+        ri = r1.number_input(fi[2], 0.0, value=float(_tin.rent_interest), step=100.0, format="%.0f", key=f"{cid}_rf_i")
+        rw = r2.number_input(fi[3], 0.0, value=float(_tin.rent_works), step=500.0, format="%.0f", key=f"{cid}_rf_w")
+        re_ = st.checkbox(fi[4], value=_tin.rent_energy, key=f"{cid}_rf_e")
+    t_ = _tin.model_copy(update={"rent_gross": rg, "rent_costs": rc, "rent_interest": ri, "rent_works": rw, "rent_energy": re_})
+    if not (rg or rc or ri or rw):
+        st.info(UI["rf_avis" if (avis and avis.revenus_fonciers) else "rf_none"][lang])
+    else:
+        cmp_ = itx.rent_compare(client, t_)
+        cols_, rows_ = UI["rf_cols"][lang], UI["rf_rows"][lang]
+        m_, r_ = cmp_["micro"], cmp_["real"]
+        df_ = pd.DataFrame([
+            [rows_[0], money(m_["rent"]["micro"], lang) if cmp_["micro_ok"] else "-", money(r_["rent"]["real"], lang)],
+            [rows_[1], money(m_["ir"], lang) if cmp_["micro_ok"] else "-", money(r_["ir"], lang)],
+            [rows_[2], money(m_["ps"], lang) if cmp_["micro_ok"] else "-", money(r_["ps"], lang)],
+            [rows_[3], money(m_["cost"], lang) if cmp_["micro_ok"] else "-", money(r_["cost"], lang)]], columns=cols_)
+        st.dataframe(df_, hide_index=True, width="stretch",
+                     column_config={c_: st.column_config.TextColumn(alignment="right") for c_ in cols_[1:]})
+        if cmp_["micro_ok"]:
+            st.success(UI["rf_best"][lang].format(b=UI["rf_names"][lang][cmp_["best"]], d=money(cmp_["difference"], lang)),
+                       icon=":material/check:")
+        else:
+            st.info(UI["rf_no_micro"][lang])
+        rr_ = r_["rent"]
+        if rr_["real"] < 0:
+            st.markdown("- " + UI["rf_deficit"][lang].format(
+                g=money(rr_["global_cut"], lang), c=money(rr_["carry"], lang),
+                l=money(N("deficit_foncier")["energy" if re_ else "global"], lang)))
+    if st.button(UI["tx_save"][lang], key=f"{cid}_rf_save", icon=":material/save:"):
+        tax_save({"rent_gross": rg, "rent_costs": rc, "rent_interest": ri, "rent_works": rw, "rent_energy": re_}, "tax_rent")
+    st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(
+        f"[{SOURCES[k].source}]({SOURCES[k].url})" for k in ("micro_foncier", "deficit_foncier", "social_charges_property")))
+
+with TX_WORK:
+    st.caption(UI["ws_help"][lang])
+    wi = UI["ws_in"][lang]
+    split_ = itx.salary_split(client, _tin)
+    work_new = {}
+    for i_, p_ in enumerate(people):
+        w0 = _tin.work.get(p_.name)
+        if not split_.get(p_.name) and not w0:
+            continue
+        with st.container(border=True):
+            st.markdown(f"**{p_.name}**")
+            a1, a2, a3 = st.columns(3)
+            sal_ = a1.number_input(wi[0], 0.0, value=float(w0.salary if w0 and w0.salary is not None else split_.get(p_.name, 0)),
+                                   step=1000.0, key=f"{cid}_ws_s{i_}")
+            km_ = a2.number_input(wi[1], 0.0, value=float(w0.km if w0 else 0), step=500.0, format="%.0f", key=f"{cid}_ws_k{i_}")
+            cv_ = a3.selectbox(wi[2], [3, 4, 5, 6, 7], index=[3, 4, 5, 6, 7].index(w0.cv if w0 else 5), key=f"{cid}_ws_c{i_}")
+            b1, b2, b3 = st.columns(3)
+            ml_ = b1.number_input(wi[4], 0.0, value=float(w0.meals if w0 else 0), step=100.0, format="%.0f", key=f"{cid}_ws_m{i_}")
+            ot_ = b2.number_input(wi[5], 0.0, value=float(w0.other if w0 else 0), step=100.0, format="%.0f", key=f"{cid}_ws_o{i_}")
+            el_ = b3.checkbox(wi[3], value=bool(w0.electric) if w0 else False, key=f"{cid}_ws_e{i_}")
+            work_new[p_.name] = {"salary": sal_, "km": km_, "cv": cv_, "electric": el_, "meals": ml_, "other": ot_}
+    if work_new:
+        from engine.schema import WorkCosts as _WC
+        t_ = _tin.model_copy(update={"work": {k: _WC(**v) for k, v in work_new.items()}})
+        wc_ = itx.work_compare(client, t_)
+        cols_ = UI["ws_cols"][lang]
+        st.dataframe(pd.DataFrame([{cols_[0]: nm, cols_[1]: money(sx["gross"], lang), cols_[2]: money(sx["flat"], lang),
+                                    cols_[3]: money(sx["real"], lang), cols_[4]: money(sx["km"], lang),
+                                    cols_[5]: UI["tx_l"][lang]["real" if sx["used"] == "real" else "flat"]}
+                                   for nm, sx in wc_["people"].items() if sx["gross"]]), hide_index=True, width="stretch",
+                     column_config={c_: st.column_config.TextColumn(alignment="right") for c_ in cols_[1:5]})
+        if wc_["saving"] > 0:
+            st.success(UI["ws_saving"][lang].format(s=money(wc_["saving"], lang)), icon=":material/check:")
+        else:
+            st.info(UI["ws_no_saving"][lang])
+        if st.button(UI["tx_save"][lang], key=f"{cid}_ws_save", icon=":material/save:"):
+            tax_save({"work": work_new}, "tax_work")
+    if avis and avis.revenus_source_etrangere:
+        st.caption(UI["ws_foreign"][lang].format(c=_country(avis.pays_revenus_etrangers)))
+    st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(
+        f"[{SOURCES[k].source}]({SOURCES[k].url})" for k in ("salary_deduction", "km_scale")))
+
+with TX_FAM:
+    st.caption(UI["hh_help"][lang])
+    hi = UI["hh_in"][lang]
+    with st.container(border=True):
+        h1, h2 = st.columns(2)
+        dep_ = h1.number_input(hi[0], 0, 12, value=int(_tin.dependants if _tin.dependants is not None
+                                                       else max(children - len(_tin.adult_children), 0)), key=f"{cid}_hh_d")
+        dis_ = h2.number_input(hi[3], 0, 4, value=int(_tin.disabled), key=f"{cid}_hh_i")
+        sp_ = h1.checkbox(hi[1], value=_tin.single_parent, key=f"{cid}_hh_t", disabled=itx.couple(client))
+        ra_ = h2.checkbox(hi[2], value=_tin.raised_alone, key=f"{cid}_hh_l", disabled=itx.couple(client))
+        st.markdown(f"**{UI['hh_adults'][lang]}**")
+        hc = UI["hh_cols"][lang]
+        ed_ = st.data_editor(pd.DataFrame([{"age": k.age, "student": k.student, "income": k.income, "support": k.support}
+                                           for k in _tin.adult_children] or [], columns=["age", "student", "income", "support"]),
+                             num_rows="dynamic", width="stretch", key=f"{cid}_hh_ed",
+                             column_config={"age": st.column_config.NumberColumn(hc[0], min_value=18, max_value=40, default=19),
+                                            "student": st.column_config.CheckboxColumn(hc[1], default=True),
+                                            "income": st.column_config.NumberColumn(hc[2], min_value=0, default=0, format="%d €"),
+                                            "support": st.column_config.NumberColumn(hc[3], min_value=0, default=0, format="%d €")})
+    adults_ = []
+    for _, row in ed_.iterrows():
+        if pd.notna(row.get("age")):
+            adults_.append({"age": int(row["age"]), "student": bool(row.get("student")) if pd.notna(row.get("student")) else True,
+                            "income": float(row["income"]) if pd.notna(row.get("income")) else 0.0,
+                            "support": float(row["support"]) if pd.notna(row.get("support")) else 0.0})
+    from engine.schema import TaxInputs as _TI
+    t_ = _TI(**{**_tin.model_dump(), "dependants": dep_, "disabled": dis_, "single_parent": sp_ and not itx.couple(client),
+                "raised_alone": ra_ and not itx.couple(client), "adult_children": adults_})
+    pdx_ = itx.parts_detail(client, t_)
+    st.markdown(f'<div class="section">{UI["hh_parts_t"][lang]}</div>', unsafe_allow_html=True)
+    rows = []
+    for k_, v_ in pdx_["lines"]:
+        lbl = (_L["base2"] if v_ == 2 else _L["base1"]) if k_ == "base" else _L[k_].format(n=pdx_["kids"])
+        rows.append((lbl, f"{v_:g}", "sub"))
+    rows.append((_L["parts"], f'{pdx_["total"]:g}', "tot"))
+    ledger(rows)
+    if not adults_:
+        st.info(UI["hh_none"][lang])
+    for j_, k_ in enumerate(t_.adult_children):
+        o_ = itx.adult_child_options(client, t_, j_)
+        st.markdown(f'<div class="section">{UI["hh_opt_t"][lang].format(n=j_ + 1, a=k_.age)}</div>', unsafe_allow_html=True)
+        names_, c2_ = UI["hh_opts"][lang], UI["hh_cols2"][lang]
+        st.dataframe(pd.DataFrame([{
+            c2_[0]: names_[key_].format(m=money(v_.get("amount", 0), lang)) + (f' ({UI["hh_best"][lang]})' if key_ == o_["best"] else ""),
+            c2_[1]: money(v_["parents"], lang), c2_[2]: money(v_["child"], lang), c2_[3]: money(v_["total"], lang)}
+            for key_, v_ in o_["options"].items()]), hide_index=True, width="stretch",
+            column_config={c_: st.column_config.TextColumn(alignment="right") for c_ in c2_[1:]})
+    if adults_:
+        st.caption(UI["hh_note"][lang])
+    if st.button(UI["tx_save"][lang], key=f"{cid}_hh_save", icon=":material/save:"):
+        tax_save({"dependants": dep_, "disabled": dis_, "single_parent": t_.single_parent, "raised_alone": t_.raised_alone,
+                  "adult_children": adults_}, "tax_family")
+    st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(
+        f"[{SOURCES[k].source}]({SOURCES[k].url})" for k in ("qf_caps", "attach_age", "alimony_adult_child")))
+
+with TX_CRED:
+    st.caption(UI["cr_help"][lang])
+    ci = UI["cr_in"][lang]
+    with st.container(border=True):
+        c1_, c2_ = st.columns(2)
+        hh_ = c1_.number_input(ci[0], 0.0, value=float(_tin.home_help), step=500.0, format="%.0f", key=f"{cid}_cr_h")
+        cc_ = c2_.number_input(ci[1], 0.0, value=float(_tin.childcare), step=500.0, format="%.0f", key=f"{cid}_cr_c")
+        k6_ = c2_.number_input(ci[2], 0, 8, value=int(_tin.kids_under_6), key=f"{cid}_cr_k")
+        g66 = c1_.number_input(ci[6], 0.0, value=float(_tin.gifts_66), step=100.0, format="%.0f", key=f"{cid}_cr_g")
+        g75 = c1_.number_input(ci[7], 0.0, value=float(_tin.gifts_75), step=100.0, format="%.0f", key=f"{cid}_cr_g7")
+        s1, s2, s3 = st.columns(3)
+        sc_ = {"college": s1.number_input(ci[3], 0, 8, value=int(_tin.school.get("college", 0)), key=f"{cid}_cr_s1"),
+               "lycee": s2.number_input(ci[4], 0, 8, value=int(_tin.school.get("lycee", 0)), key=f"{cid}_cr_s2"),
+               "sup": s3.number_input(ci[5], 0, 8, value=int(_tin.school.get("sup", 0)), key=f"{cid}_cr_s3")}
+    new_ = {"home_help": hh_, "childcare": cc_, "kids_under_6": k6_, "gifts_66": g66, "gifts_75": g75,
+            "school": {k: v for k, v in sc_.items() if v}}
+    t_ = _tin.model_copy(update=new_)
+    R2 = itx.compute(client, t_)
+    kinds_, cc2 = UI["cr_kinds"][lang], UI["cr_cols"][lang]
+    st.dataframe(pd.DataFrame([{cc2[0]: _L[k], cc2[1]: kinds_[kind], cc2[2]: money(R2[k], lang)}
+                               for k, kind in (("home", "c"), ("child", "c"), ("school", "r"), ("gifts", "r"))]),
+                 hide_index=True, width="stretch", column_config={cc2[2]: st.column_config.TextColumn(alignment="right")})
+    used_ = R2["home"] + R2["child"] + R2["niches_cut"]
+    st.progress(min(used_ / N("niches_cap"), 1.0), text=UI["cr_cap"][lang].format(u=money(used_, lang)))
+    ledger([(_L["after"], money(R2["after_decote"] - R2["foreign_credit"], lang), ""),
+            ("− " + UI["cr_kinds"][lang]["r"], money(-R2["reductions"], lang), "sub"),
+            ("− " + UI["cr_kinds"][lang]["c"], money(-R2["credits"], lang), "sub"),
+            (_L["ir"], money(R2["ir_scale"], lang), "tot")])
+    if st.button(UI["tx_save"][lang], key=f"{cid}_cr_save", icon=":material/save:"):
+        tax_save(new_, "tax_credits")
+    st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(
+        f"[{SOURCES[k].source}]({SOURCES[k].url})" for k in ("home_help_credit", "childcare_credit", "school_reduction", "niches_cap")))
+
+with TX_PAS:
+    st.caption(UI["pas_help"][lang])
+    W = itx.withholding(client)
+    pk = UI["pas_kpi"][lang]
+    kpi_cards([(pk[0], pct(W["household"], lang, 1), "", False), (pk[1], money(W["base"], lang), "", False),
+               (pk[2], money(W["household"] * W["base"] / 12, lang), "", False)], cols=3)
+    st.markdown(f'<div class="section">{UI["pas_ind_t"][lang]}</div>', unsafe_allow_html=True)
+    if W["people"]:
+        pc = UI["pas_ind_cols"][lang]
+        st.dataframe(pd.DataFrame([{pc[0]: x["name"], pc[1]: money(x["income"], lang), pc[2]: pct(x["rate"], lang, 1),
+                                    pc[3]: money(x["rate"] * x["income"] / 12, lang)} for x in W["people"]]),
+                     hide_index=True, width="stretch", column_config={c_: st.column_config.TextColumn(alignment="right") for c_ in pc[1:]})
+    else:
+        st.caption(UI["pas_ind_none"][lang])
+    if W.get("neutral"):
+        st.markdown(f'<div class="section">{UI["pas_neu_t"][lang]}</div>', unsafe_allow_html=True)
+        nc = UI["pas_neu_cols"][lang]
+        st.dataframe(pd.DataFrame([{nc[0]: x["name"], nc[1]: money(x["month"], lang), nc[2]: pct(x["rate"], lang, 1),
+                                    nc[3]: pct(x["household"], lang, 1),
+                                    nc[4]: money(max(x["household"] - x["rate"], 0) * x["month"], lang)} for x in W["neutral"]]),
+                     hide_index=True, width="stretch", column_config={c_: st.column_config.TextColumn(alignment="right") for c_ in nc[1:]})
+    if avis and avis.revenus_source_etrangere:
+        st.caption(UI["pas_foreign"][lang].format(c=_country(avis.pays_revenus_etrangers)))
+    st.caption(UI["sources_lbl"][lang] + " : " + f'[{SOURCES["pas_neutral"].source}]({SOURCES["pas_neutral"].url})')
+
 with T_ESTATE:
     st.caption(UI["est_intro"][lang])
     e1, e2 = st.columns(2)

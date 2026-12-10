@@ -306,8 +306,20 @@ def make_statement(client, path):
     p.save()
 
 
+# Income tax details that the notice does not show (typed by the advisor). Fictional.
+TAX = {
+    "mercier": {"dependants": 1,
+                "adult_children": [{"age": 19, "student": True, "income": 2400, "support": 0}],
+                "work": {"Hélène Mercier": {"salary": 62000, "km": 14400, "cv": 5, "meals": 900}},
+                "rent_gross": 10800, "rent_costs": 1600, "rent_interest": 3100,
+                "home_help": 4800, "school": {"lycee": 1}, "gifts_66": 600},
+    "durand": {"dependants": 0, "home_help": 9000, "gifts_66": 5000, "gifts_75": 1500},
+    "martin": {},
+}
+
 if __name__ == "__main__":
     for cid, client in CLIENTS.items():
+        client["profile"]["tax"] = TAX[cid]
         folder = OUT / cid
         folder.mkdir(parents=True, exist_ok=True)
         make_avis(client, folder / "avis_impot.pdf")

@@ -229,6 +229,45 @@ class Action(BaseModel):
     done: bool = False
 
 
+class WorkCosts(BaseModel):
+    """Real work costs of one person (frais réels), to compare with the automatic 10%."""
+    salary: Optional[float] = Field(None, description="Net taxable salary of this person, per year")
+    km: float = Field(0, description="Kilometres driven for work in the year (home to work counts)")
+    cv: int = Field(5, description="Fiscal horsepower of the car (3 to 7)")
+    electric: bool = False
+    meals: float = Field(0, description="Meal costs above the normal price of a meal at home")
+    other: float = Field(0, description="Other work costs with receipts (training, tools...)")
+
+
+class AdultChild(BaseModel):
+    age: int
+    student: bool = True
+    income: float = Field(0, description="The child's own taxable income per year")
+    support: float = Field(0, description="Money the parents give per year")
+    attached: Optional[bool] = Field(None, description="On the parents' return. Empty = yes if allowed and no allowance")
+
+
+class TaxInputs(BaseModel):
+    """Details the tax notice does not show, typed by the advisor (all optional)."""
+    work: dict[str, WorkCosts] = Field(default_factory=dict, description="By person name")
+    dependants: Optional[int] = Field(None, description="Minor children on the return. Empty = all the children")
+    rent_gross: Optional[float] = Field(None, description="Rent received in the year, before costs (unfurnished)")
+    rent_costs: float = Field(0, description="Costs paid: insurance, property tax, management, repairs")
+    rent_interest: float = Field(0, description="Loan interest on the rented property")
+    rent_works: float = Field(0, description="Renovation works paid in the year")
+    rent_energy: bool = Field(False, description="Works take the home from class E, F or G to A, B, C or D")
+    home_help: float = Field(0, description="Spent on help at home (cleaning, gardening, nanny at home)")
+    childcare: float = Field(0, description="Spent on childcare outside the home (children under 6)")
+    kids_under_6: int = 0
+    school: dict[str, int] = Field(default_factory=dict, description="Children at college, lycee, sup")
+    gifts_66: float = 0
+    gifts_75: float = 0
+    single_parent: bool = Field(False, description="Lives alone with the children (case T)")
+    raised_alone: bool = Field(False, description="Lives alone and raised a child alone for 5 years (case L)")
+    disabled: int = Field(0, description="People of the household with an invalidity card")
+    adult_children: list[AdultChild] = Field(default_factory=list)
+
+
 class ClientProfile(BaseModel):
     people: list[Person]
     children: int = 0
@@ -255,6 +294,7 @@ class ClientProfile(BaseModel):
     dernier_vivant: bool = Field(False, description="Donation au dernier vivant signed between spouses")
     gifts: list[Gift] = Field(default_factory=list)
     onboarding: Optional[Onboarding] = None
+    tax: TaxInputs = Field(default_factory=TaxInputs)
 
 
 # ---------------------------------------------------------------------------

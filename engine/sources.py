@@ -228,6 +228,104 @@ SOURCES: dict[str, Number] = {
         url="https://www.economie.gouv.fr/particuliers/gerer-mon-impot-sur-le-revenu/quotient-familial-et-impot-sur-le-revenu-comment-ca",
         checked=CHECKED,
     ),
+    # ---------------- FRANCE: income tax step by step (revenus 2025, déclaration 2026) ----------------
+    "salary_deduction": Number(
+        value={"rate": 0.10, "min": 509, "max": 14_555}, kind="law",
+        meaning="Automatic 10% deduction on salaries for work costs, per person, with a minimum and a maximum. "
+                "The person can choose real costs instead.",
+        source="CGI art. 83, 3°; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "pension_deduction": Number(
+        value={"rate": 0.10, "min": 454, "max": 4_439}, kind="law",
+        meaning="10% deduction on pensions: minimum per pensioner, maximum for the whole household.",
+        source="CGI art. 158, 5-a; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "km_scale": Number(
+        value={"thermal": {3: [(0.529, 0), (0.316, 1_065), (0.370, 0)], 4: [(0.606, 0), (0.340, 1_330), (0.407, 0)],
+                              5: [(0.636, 0), (0.357, 1_395), (0.427, 0)], 6: [(0.665, 0), (0.374, 1_457), (0.447, 0)],
+                              7: [(0.697, 0), (0.394, 1_515), (0.470, 0)]},
+               "electric_bonus": 0.20, "bands": [5_000, 20_000]}, kind="law",
+        meaning="Car costs for work: per CV, (rate per km, fixed part) for up to 5,000 km, 5,001 to 20,000 km, "
+                "above 20,000 km. Electric cars +20%. Capped at 7 CV. Unchanged for 2025 income.",
+        source="Barème kilométrique fiscal, revenus 2025 (arrêté, unchanged since 2024)",
+        url="https://www.legifiscal.fr/reperes-fiscaux/bareme-kilometrique-fiscal.html", checked=CHECKED),
+    "micro_foncier": Number(
+        value={"limit": 15_000, "allowance": 0.30}, kind="law",
+        meaning="Rent from unfurnished homes up to 15,000 € a year: 30% off for costs, nothing else to deduct. "
+                "Above, or by choice for 3 years, the real regime (form 2044).",
+        source="CGI art. 32; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "deficit_foncier": Number(
+        value={"global": 10_700, "energy": 21_400, "carry_years": 10, "keep_renting_years": 3}, kind="law",
+        meaning="A rental loss (real regime) lowers other income by up to 10,700 € a year, without the loan interest. "
+                "21,400 € for energy works from class E-G to A-D paid in 2026 and 2027. The rest is used on "
+                "rent of the next 10 years. The home must stay rented until the end of the 3rd year.",
+        source="CGI art. 156, I-3°; BOFiP BOI-RFPI-BASE-30-20; LF 2026 (energy limit)",
+        url="https://www.weblex.fr/weblex-actualite/deficit-foncier-le-plafond-majore-de-21-400-eur-precise-pour-2026-et-2027",
+        checked=CHECKED),
+    "social_charges_property": Number(
+        value=0.172, kind="law",
+        meaning="Social charges on unfurnished rent: they stay at 17.2% in 2026 (the 18.6% rate is for dividends, "
+                "interest and furnished rent).",
+        source="LFSS 2026, CSG on capital income",
+        url="https://www.lafinancepourtous.com/2026/01/20/csg-quels-sont-les-placements-concernes-par-la-hausse-de-la-contribution-sociale-generalisee/",
+        checked=CHECKED),
+    "alimony_adult_child": Number(
+        value=6_855, kind="law",
+        meaning="Money given to an adult child who is not attached to the parents' return: deductible up to "
+                "6,855 € per child per year. The child declares it as income.",
+        source="CGI art. 156, II-2°; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "attach_age": Number(
+        value={"any": 21, "student": 25}, kind="law",
+        meaning="An adult child can join the parents' tax return until age 21, or 25 if a student.",
+        source="CGI art. 6, 3",
+        url="https://www.impots.gouv.fr/particulier/questions/mon-enfant-est-majeur-comment-le-declarer", checked=CHECKED),
+    "qf_caps": Number(
+        value={"half": 1_807, "single_parent_first": 4_262, "raised_alone": 1_079}, kind="law",
+        meaning="Most tax saved per extra half-part: 1,807 € in general; 4,262 € for the first two half-parts "
+                "of a parent living alone (case T); 1,079 € for a person who raised a child alone (case L).",
+        source="CGI art. 197, I-2; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "decote": Number(
+        value={"single": (1_982, 897), "couple": (3_277, 1_483), "rate": 0.4525}, kind="law",
+        meaning="Small tax bills are reduced: if the tax is below 1,982 € (single) or 3,277 € (couple), "
+                "minus 897 € (or 1,483 €) minus 45.25% of the tax.",
+        source="CGI art. 197, I-4; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "elderly_allowance": Number(
+        value=[(17_670, 2_822), (28_430, 1_411)], kind="law",
+        meaning="People over 65: 2,822 € off the taxable income if it is up to 17,670 €, 1,411 € up to 28,430 €.",
+        source="CGI art. 157 bis; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "childcare_credit": Number(
+        value={"ceiling": 3_500, "rate": 0.50, "age": 6}, kind="law",
+        meaning="Childcare outside the home for children under 6: tax credit of 50% of up to 3,500 € per child.",
+        source="CGI art. 200 quater B; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "home_help_credit": Number(
+        value={"ceiling": 12_000, "per_child": 1_500, "max": 15_000, "rate": 0.50}, kind="law",
+        meaning="Help at home (cleaning, gardening, nanny at home): tax credit of 50% of up to 12,000 €, "
+                "+1,500 € per child, at most 15,000 €.",
+        source="CGI art. 199 sexdecies; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "school_reduction": Number(
+        value={"college": 61, "lycee": 153, "sup": 183}, kind="law",
+        meaning="Tax reduction per child at school: middle school 61 €, high school 153 €, higher education 183 €.",
+        source="CGI art. 199 quater F; Brochure pratique IR 2026, aide-mémoire (revenus 2025)", url="https://www.impots.gouv.fr/www2/fichiers/documentation/brochure/ir_2026/pdf_som/aide_memoire.pdf", checked=CHECKED),
+    "niches_cap": Number(
+        value=10_000, kind="law",
+        meaning="Most a household can save each year with tax credits and reductions together "
+                "(gifts to charities and school costs are not counted).",
+        source="CGI art. 200-0 A",
+        url="https://www.service-public.gouv.fr/particuliers/vosdroits/F31179", checked=CHECKED),
+    "pas_neutral": Number(
+        value=[(0, 0), (1_635, .005), (1_698, .013), (1_807, .021), (1_928, .029), (2_060, .035), (2_170, .041),
+               (2_315, .053), (2_738, .075), (3_135, .099), (3_571, .119), (4_019, .138), (4_690, .158),
+               (5_624, .179), (7_037, .20), (8_789, .24), (12_200, .28), (16_523, .33), (25_937, .38), (55_558, .43)],
+        kind="law",
+        meaning="Neutral rate of the withholding tax (prélèvement à la source), mainland France, by monthly salary. "
+                "Used when the client does not want the employer to see the household's rate.",
+        source="BOFiP BOI-BAREME-000037 (grid from 1 May 2026)",
+        url="https://bofip.impots.gouv.fr/bofip/11255-PGP.html/identifiant=BOI-BAREME-000037-20260407", checked=CHECKED),
+    "foreign_income_credit": Number(
+        value="credit = French tax", kind="law",
+        meaning="Salary taxed in Luxembourg or Switzerland: declared in France to set the rate, then a tax credit "
+                "equal to the French tax on it (tax treaties). In practice it raises the rate on the other income.",
+        source="Convention fiscale France-Luxembourg (2018), case 8TK; Frontaliers Grand Est, pas-à-pas 2025",
+        url="https://frontaliers-grandest.eu/wp-content/uploads/2025/04/pas-a-pas_convention_franco-luxembourgeoise_2025.pdf",
+        checked=CHECKED),
     # ---------------- FRANCE: gifts to charities ----------------
     "gift_charity_rate": Number(
         value=0.66,

@@ -211,7 +211,34 @@
         "text": "Envoyer la liste des pièces pour ouvrir le PER",
         "due": "2026-12-18"
       }
-    ]
+    ],
+    "tax": {
+      "dependants": 1,
+      "adult_children": [
+        {
+          "age": 19,
+          "student": true,
+          "income": 2400,
+          "support": 0
+        }
+      ],
+      "work": {
+        "Hélène Mercier": {
+          "salary": 62000,
+          "km": 14400,
+          "cv": 5,
+          "meals": 900
+        }
+      },
+      "rent_gross": 10800,
+      "rent_costs": 1600,
+      "rent_interest": 3100,
+      "home_help": 4800,
+      "school": {
+        "lycee": 1
+      },
+      "gifts_66": 600
+    }
   },
   "avis": {
     "salaires": 62000,

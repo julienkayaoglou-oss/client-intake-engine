@@ -204,7 +204,13 @@
     },
     "retirement_age": 62,
     "pension_month": 8000,
-    "target_month": 9500
+    "target_month": 9500,
+    "tax": {
+      "dependants": 0,
+      "home_help": 9000,
+      "gifts_66": 5000,
+      "gifts_75": 1500
+    }
   },
   "avis": {
     "salaires": null,

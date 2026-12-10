@@ -53,7 +53,8 @@
     },
     "retirement_age": 64,
     "pension_month": 2900,
-    "target_month": 4200
+    "target_month": 4200,
+    "tax": {}
   },
   "avis": {
     "salaires": null,

@@ -407,3 +407,60 @@ def test_structuring_ideas_follow_the_situation():
     durand, lea = keys("durand"), keys("martin")
     assert {"dutreil", "holding", "sci", "donation_partage", "av_after_70"} <= durand
     assert "single_av" in lea and "sci" not in lea and "dutreil" not in lea
+
+
+def test_income_tax_formula_matches_scale():
+    from engine import incometax as it
+    for rni, n in ((30_000, 1), (100_000, 2), (147_000, 3), (400_000, 2.5)):
+        f = it.formula(rni, n)
+        assert abs(f["tax"] - it.tax_for(rni, n)) < 0.01
+    assert it.marginal(100_000, 2) == 0.30  # course example: Tom, married, 100,000 €
+
+
+def test_income_tax_cap_decote_and_parts():
+    from engine import incometax as it
+    c = ClientFile(**load("mercier"))
+    r = it.compute(c)
+    assert r["n"] == 3 and r["capped"]  # high income: the children's half-part is capped
+    assert abs(r["after_qf"] - (r["without_qf"] - 1_807 * 2)) < 1
+    assert r["foreign_credit"] > 0 and r["total"] > 0
+    lea = ClientFile(**load("martin"))
+    lea.profile.tax.single_parent = True
+    lea.profile.children = 1
+    lea.profile.tax.dependants = 1
+    assert it.parts_detail(lea)["total"] == 2.0  # 1 + 0.5 child + 0.5 parent living alone
+    small = it.compute_simple(20_000, 1)
+    assert small < it.tax_for(20_000, 1)  # décote
+
+
+def test_rent_micro_or_real_and_deficit():
+    from engine import incometax as it
+    c = ClientFile(**load("mercier"))
+    cmp_ = it.rent_compare(c, c.profile.tax)
+    assert cmp_["micro_ok"] and cmp_["best"] == "real"
+    t = c.profile.tax.model_copy(update={"rent_works": 25_000})
+    r = it.rent_result(c, t, "real")
+    assert r["global_cut"] == 10_700 and r["carry"] > 0
+    t2 = t.model_copy(update={"rent_gross": 20_000})
+    assert not it.rent_compare(c, t2)["micro_ok"]
+
+
+def test_real_costs_km_scale_and_adult_child():
+    from engine import incometax as it
+    assert round(it.km_costs(14_400, 5, False)) == round(14_400 * 0.357 + 1_395)
+    assert it.km_costs(3_000, 9, False) == it.km_costs(3_000, 7, False)  # capped at 7 CV
+    c = ClientFile(**load("mercier"))
+    assert it.work_compare(c, c.profile.tax)["saving"] > 0
+    o = it.adult_child_options(c, c.profile.tax, 0)
+    assert o["can_attach"] and set(o["options"]) == {"attach", "allowance", "none"}
+    assert o["options"][o["best"]]["total"] == min(v["total"] for v in o["options"].values())
+
+
+def test_credits_cap_and_withholding():
+    from engine import incometax as it
+    d = ClientFile(**load("durand"))
+    d.profile.tax.home_help = 100_000
+    r = it.compute(d)
+    assert r["home"] + r["child"] - r["niches_cut"] <= 10_000
+    w = it.withholding(ClientFile(**load("mercier")))
+    assert 0 < w["household"] < 0.45 and w["neutral"][0]["rate"] == 0.138

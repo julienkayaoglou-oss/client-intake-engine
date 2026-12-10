@@ -20,6 +20,13 @@ The AI is switched off on the public demo, so it costs nothing.
   what to discuss.
 - **Balance sheet tab:** bank accounts + real estate - loans = net wealth; real estate wealth tax (IFI) estimate;
   monthly budget, what can be saved, debt ratio (35% bank limit) and safety cushion.
+- **Income tax tab (`engine/incometax.py`):** the household's French income tax calculated the way a tax course
+  teaches it, in 7 steps: parts, income by category, total income to taxable income, the scale with the course
+  formula (R × t) − (K × N), cap on the family quotient and décote, foreign salary credit, reductions and credits
+  (10,000 € cap), flat tax and social charges. Simulations: micro-foncier or real regime (with rental loss),
+  10% or real work costs (official km scale), attach an adult child or give a deductible allowance, credits for help
+  at home and childcare, withholding tax rate (household, individual, neutral). All numbers from the official 2026
+  aide-mémoire (2025 income).
 - **Know the client tab:**
   - *Personal map (interactive):* the family, what each person owns alone or together, companies, the loans, and who
     receives each assurance-vie. Hover to light up the links, click for the details, buttons to hide a group. Plain SVG
