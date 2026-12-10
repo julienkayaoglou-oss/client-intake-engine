@@ -9,6 +9,14 @@ discuss, and writes a **one-page first meeting brief** for the advisor.
 sources, a one-page brief you can download as PDF, and the whole app in **English, French and German**.
 The AI is switched off on the public demo, so it costs nothing.
 
+### What you can do
+- **Portfolio tab:** every investment with its industry, its market (France, Europe, USA, world) and its stock
+  exchange (Euronext Paris, Nasdaq...), found from the ISIN code in `engine/portfolio.py`.
+- **Simulations tab:** pay money into a PER and see the tax saved; flat tax or tax scale for investment income;
+  invest cash or sell part of the biggest share and see which flags disappear (`engine/simulate.py`).
+- **Compare clients:** all clients side by side, sortable, with what each one owns.
+- **Update documents:** a new tax notice or bank statement can replace the old one on an existing client.
+
 ### How to add a client
 - **Type the numbers (free):** copy the boxes of the tax notice and the bank accounts into a form. No AI.
 - **Upload documents (AI):** the AI reads the avis d'impôt and the statement. Locked on the public demo.

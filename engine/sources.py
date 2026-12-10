@@ -57,6 +57,38 @@ SOURCES: dict[str, Number] = {
         url="https://www.legifiscal.fr/reperes-fiscaux/flat-tax-pfu-champ-application-taux-applicables-2026.html",
         checked=CHECKED,
     ),
+    "pfu_income_tax_part": Number(
+        value=0.128,
+        kind="law",
+        meaning="Income tax part of the flat tax (the rest of the 31.4% is social charges)",
+        source="CGI art. 200 A",
+        url="https://www.legifiscal.fr/reperes-fiscaux/flat-tax-pfu-champ-application-taux-applicables-2026.html",
+        checked=CHECKED,
+    ),
+    "social_charges_capital": Number(
+        value=0.186,
+        kind="law",
+        meaning="Social charges on dividends, interest and gains received from 2026 (17.2% before)",
+        source="LFSS 2026: CSG goes from 9.2% to 10.6%",
+        url="https://advizexperts.fr/dividendes-sas-2026-flat-tax-bareme-progressif/",
+        checked=CHECKED,
+    ),
+    "dividend_allowance": Number(
+        value=0.40,
+        kind="law",
+        meaning="If the client chooses the tax scale instead of the flat tax, only 60% of dividends are taxed",
+        source="CGI art. 158-3-2°",
+        url="https://advizexperts.fr/dividendes-sas-2026-flat-tax-bareme-progressif/",
+        checked=CHECKED,
+    ),
+    "csg_deductible": Number(
+        value=0.068,
+        kind="law",
+        meaning="With the tax scale option, 6.8% of the income (part of the CSG) is deducted from next year's taxable income",
+        source="CGI art. 154 quinquies",
+        url="https://advizexperts.fr/dividendes-sas-2026-flat-tax-bareme-progressif/",
+        checked=CHECKED,
+    ),
     # ---------------- FRANCE: PER (retirement plan) ----------------
     "per_carry_forward_years": Number(
         value=5,

@@ -82,28 +82,40 @@
             "isin": "FR0000120271",
             "asset_class": "equity",
             "market_value": 52000,
-            "cost_basis": 38000
+            "cost_basis": 38000,
+            "sector": null,
+            "market": null,
+            "exchange": null
           },
           {
             "name": "Air Liquide",
             "isin": "FR0000120073",
             "asset_class": "equity",
             "market_value": 21400,
-            "cost_basis": 15900
+            "cost_basis": 15900,
+            "sector": null,
+            "market": null,
+            "exchange": null
           },
           {
             "name": "ETF MSCI World (fictional fund)",
             "isin": null,
             "asset_class": "fund",
             "market_value": 96300,
-            "cost_basis": 71000
+            "cost_basis": 71000,
+            "sector": null,
+            "market": "WORLD",
+            "exchange": null
           },
           {
-            "name": "Kering",
-            "isin": "FR0000121485",
+            "name": "Apple Inc.",
+            "isin": "US0378331005",
             "asset_class": "equity",
             "market_value": 8200,
-            "cost_basis": 19500
+            "cost_basis": 5100,
+            "sector": null,
+            "market": null,
+            "exchange": null
           }
         ]
       },
@@ -120,14 +132,20 @@
             "isin": null,
             "asset_class": "fonds_euros",
             "market_value": 85000,
-            "cost_basis": null
+            "cost_basis": null,
+            "sector": null,
+            "market": null,
+            "exchange": null
           },
           {
             "name": "UC Actions Monde (fictional fund)",
             "isin": null,
             "asset_class": "fund",
             "market_value": 40000,
-            "cost_basis": null
+            "cost_basis": null,
+            "sector": null,
+            "market": "WORLD",
+            "exchange": null
           }
         ]
       },
@@ -144,7 +162,10 @@
             "isin": null,
             "asset_class": "fund",
             "market_value": 31000,
-            "cost_basis": null
+            "cost_basis": null,
+            "sector": null,
+            "market": "WORLD",
+            "exchange": null
           }
         ]
       }

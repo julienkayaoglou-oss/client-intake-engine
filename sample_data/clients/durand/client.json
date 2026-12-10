@@ -91,21 +91,30 @@
             "isin": "FR0000121014",
             "asset_class": "equity",
             "market_value": 310000,
-            "cost_basis": 120000
+            "cost_basis": 120000,
+            "sector": null,
+            "market": null,
+            "exchange": null
           },
           {
             "name": "Sanofi",
             "isin": "FR0000120578",
             "asset_class": "equity",
             "market_value": 95000,
-            "cost_basis": 80000
+            "cost_basis": 80000,
+            "sector": null,
+            "market": null,
+            "exchange": null
           },
           {
             "name": "Fonds obligataire euro (fictional fund)",
             "isin": null,
             "asset_class": "bond",
             "market_value": 150000,
-            "cost_basis": 148000
+            "cost_basis": 148000,
+            "sector": null,
+            "market": "EU",
+            "exchange": null
           }
         ]
       },
@@ -122,14 +131,20 @@
             "isin": null,
             "asset_class": "fonds_euros",
             "market_value": 520000,
-            "cost_basis": null
+            "cost_basis": null,
+            "sector": null,
+            "market": null,
+            "exchange": null
           },
           {
             "name": "UC Europe (fictional fund)",
             "isin": null,
             "asset_class": "fund",
             "market_value": 180000,
-            "cost_basis": null
+            "cost_basis": null,
+            "sector": null,
+            "market": "EU",
+            "exchange": null
           }
         ]
       },
@@ -146,7 +161,10 @@
             "isin": null,
             "asset_class": "fund",
             "market_value": 140000,
-            "cost_basis": 90000
+            "cost_basis": 90000,
+            "sector": null,
+            "market": "EU",
+            "exchange": null
           }
         ]
       }

@@ -79,7 +79,7 @@ def test_no_pea_flag_for_non_resident():
 def test_unknown_country_is_marked_for_manual_check():
     c = client(profile__people__1__nationalities=["FR", "CH"])
     intl = [f for f in run_rules(c) if f.rule_id == "international"][0]
-    assert "not researched yet" in intl.talking_point
+    assert "not studied yet" in intl.talking_point
 
 
 def test_durand_flags():
@@ -95,3 +95,44 @@ def test_martin_flags():
 def test_all_samples_pass_checks():
     for cid in ("mercier", "durand", "martin"):
         assert all(ch.passed for ch in run_checks(ClientFile(**load(cid))))
+
+
+# ---------------- simulations and portfolio ----------------
+from engine.portfolio import positions_table
+from engine.simulate import flat_vs_scale, income_tax, per_simulation, portfolio_what_if
+
+
+def test_income_tax_brackets():
+    # 1 part, €40,000: (29,579-11,600) x 11% + (40,000-29,579) x 30% = 1,977.69 + 3,126.30
+    assert income_tax(40_000, 1) == 5104
+    assert income_tax(10_000, 1) == 0
+
+
+def test_per_saving_matches_marginal_rate():
+    c = ClientFile(**load("martin"))
+    r = per_simulation(c, 1000)
+    assert r["saving"] == 300  # 30% bracket
+    assert r["real_cost"] == 700
+
+
+def test_per_not_possible_after_70():
+    c = ClientFile(**load("durand"))
+    assert per_simulation(c, 1000)["saving"] == 0
+
+
+def test_flat_tax_wins_at_high_rate():
+    c = ClientFile(**load("durand"))
+    assert flat_vs_scale(c, 10_000, 0, 0)["best"] == "flat"
+
+
+def test_selling_stock_removes_concentration_flag():
+    c = ClientFile(**load("durand"))
+    new, info = portfolio_what_if(c, 0, "assurance_vie", 0.6)
+    assert info["tax"] > 0
+    assert "concentration" not in {f.rule_id for f in run_rules(new)}
+
+
+def test_portfolio_lookup():
+    c = ClientFile(**load("mercier"))
+    apple = [r for r in positions_table(c.statement) if r["name"].startswith("Apple")][0]
+    assert (apple["sector"], apple["market"], apple["exchange"]) == ("tech", "US", "Nasdaq")

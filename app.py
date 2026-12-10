@@ -21,6 +21,8 @@ from dotenv import load_dotenv
 from engine.brief import quick_brief
 from engine.countries import COUNTRIES, COUNTRY_CHOICES
 from engine.i18n import LANGS, country, money, pct, t
+from engine.portfolio import MARKETS, SECTORS, positions_table
+from engine import simulate as sim
 from engine.report import brief_to_pdf
 from engine.rules import marginal_rate, run_rules, total_cash
 from engine.schema import Account, AvisImpot, ClientFile, ClientProfile, Person, Position, Statement
@@ -100,7 +102,7 @@ def asset_split(s: Statement):
     return by_account, by_class
 
 
-def donut(data: dict, order: list, labels: dict, total: float, title: str, lang: str):
+def donut(data: dict, order: list, labels: dict, total: float, title: str, lang: str, center=None):
     """A ring chart (donut) + a legend with name, € and %. Each category always keeps the same colour."""
     rows = []
     for i, key in enumerate(order):
@@ -119,7 +121,7 @@ def donut(data: dict, order: list, labels: dict, total: float, title: str, lang:
     ring = base.mark_arc(innerRadius=72, outerRadius=118, stroke="#ffffff", strokeWidth=2)
     labels_ = base.mark_text(radius=136, fontSize=12, color="#333").encode(
         text=alt.condition("datum.share >= 0.05", "pct:N", alt.value("")), color=alt.value("#333333"))
-    center = alt.Chart(pd.DataFrame([{"a": money(total, lang), "b": UI["total"][lang]}]))
+    center = alt.Chart(pd.DataFrame([{"a": money(total, lang), "b": center or UI["total"][lang]}]))
     c1 = center.mark_text(fontSize=19, fontWeight="bold", color="#0e3d7e", dy=-6).encode(text="a:N")
     c2 = center.mark_text(fontSize=12, color="#666", dy=14).encode(text="b:N")
     st.markdown(f"**{title}**")
@@ -183,6 +185,99 @@ def people_inputs(prefix, lang):
     return people
 
 
+def avis_form(prefix, lang, d=None):
+    """The tax notice as a form. d = current values (to edit an existing client). Returns a builder."""
+    d = d or {}
+    h1, h2, h3 = st.columns(3)
+    sits = list(SITUATIONS)
+    situation = h1.selectbox(UI["fam_situation"][lang], sits, sits.index(d.get("situation_famille", "celibataire")),
+                             format_func=lambda x: SITUATIONS[x][lang], key=f"{prefix}_sit")
+    parts = h2.number_input(UI["parts"][lang], 1.0, 10.0, float(d.get("nombre_parts", 1.0)), 0.5, key=f"{prefix}_parts")
+    year = h3.number_input(UI["year"][lang], 2020, 2030, int(d.get("annee_revenus", 2025)), key=f"{prefix}_year")
+    st.markdown(f"**{UI['avis_section'][lang]}**")
+    vals = {}
+    cols = st.columns(4)
+    for i, (field, lbl) in enumerate(AVIS_FIELDS.items()):
+        vals[field] = cols[i % 4].number_input(lbl[lang], min_value=0.0, value=None if d.get(field) is None else float(d[field]), step=100.0,
+                                               format="%.0f", key=f"{prefix}_{field}")
+    fc = st.text_input(UI["foreign_country"][lang], d.get("pays_revenus_etrangers") or "", max_chars=2,
+                       key=f"{prefix}_fc") if vals["revenus_source_etrangere"] else ""
+
+    def build(names):
+        return AvisImpot(declarants=d.get("declarants") or names, annee_revenus=int(year),
+                         situation_famille=situation, nombre_parts=parts,
+                         pays_revenus_etrangers=(fc.upper() or None), **vals)
+    return build
+
+
+def statement_form(prefix, lang, d=None):
+    """The bank statement as two tables (accounts, then positions). Returns a builder."""
+    d = d or {}
+    st.markdown(f"**{UI['stmt_section'][lang]}**")
+    b1, b2 = st.columns(2)
+    bank = b1.text_input(UI["bank"][lang], d.get("bank_name", "Banque Exemple"), key=f"{prefix}_bank")
+    sdate = b2.text_input(UI["stmt_date"][lang], d.get("statement_date", str(pd.Timestamp.today().date())),
+                          key=f"{prefix}_date")
+    accounts = d.get("accounts") or [{"account_name": "Compte courant", "account_type": "compte_courant",
+                                      "owner": "", "opening_date": "", "total_value": 10000.0, "cash_value": 0.0}]
+    acc_df = st.data_editor(
+        pd.DataFrame([{"account": a["account_name"], "type": a["account_type"], "owner": a.get("owner") or "",
+                       "opened": a.get("opening_date") or "", "total": float(a["total_value"]),
+                       "cash": float(a.get("cash_value") or 0)} for a in accounts]),
+        key=f"{prefix}_accounts", num_rows="dynamic", width="stretch", column_config={
+            "account": st.column_config.TextColumn(UI["col_account"][lang], required=True),
+            "type": st.column_config.SelectboxColumn(UI["col_type"][lang], options=list(ACCOUNT_LABELS), required=True),
+            "owner": st.column_config.TextColumn(UI["col_owner"][lang]),
+            "opened": st.column_config.TextColumn(UI["col_open"][lang]),
+            "total": st.column_config.NumberColumn(UI["col_total"][lang], min_value=0, format="%.0f"),
+            "cash": st.column_config.NumberColumn(UI["col_cash"][lang], min_value=0, format="%.0f")})
+    st.caption(" · ".join(f"`{k}` = {v[lang]}" for k, v in ACCOUNT_LABELS.items()))
+    st.caption(UI["positions_help"][lang])
+    pos = [{"account": a["account_name"], "name": p["name"], "isin": p.get("isin") or "",
+            "asset_class": p["asset_class"], "value": float(p["market_value"]),
+            "cost": None if p.get("cost_basis") is None else float(p["cost_basis"]),
+            "sector": p.get("sector"), "market": p.get("market"), "exchange": p.get("exchange") or ""}
+           for a in accounts for p in a.get("positions", [])]
+    cols = ["account", "name", "isin", "asset_class", "value", "cost", "sector", "market", "exchange"]
+    pos_df = st.data_editor(
+        pd.DataFrame(pos, columns=cols).astype({"account": str, "name": str, "isin": str, "value": float,
+                                                "cost": float, "exchange": str}),
+        key=f"{prefix}_positions", num_rows="dynamic", width="stretch", column_config={
+            "account": st.column_config.TextColumn(UI["col_account"][lang]),
+            "name": st.column_config.TextColumn(UI["col_position"][lang]),
+            "isin": st.column_config.TextColumn("ISIN"),
+            "asset_class": st.column_config.SelectboxColumn(UI["col_class"][lang], options=list(CLASS_LABELS)),
+            "value": st.column_config.NumberColumn(UI["col_value"][lang], min_value=0, format="%.0f"),
+            "cost": st.column_config.NumberColumn(UI["col_cost"][lang], min_value=0, format="%.0f"),
+            "sector": st.column_config.SelectboxColumn(UI["col_sector"][lang], options=list(SECTORS)),
+            "market": st.column_config.SelectboxColumn(UI["col_market"][lang], options=list(MARKETS)),
+            "exchange": st.column_config.TextColumn(UI["col_exchange"][lang])})
+    st.caption(" · ".join(f"`{k}` = {v[lang]}" for k, v in CLASS_LABELS.items()))
+    acc_rows = [r for _, r in acc_df.iterrows() if str(r.get("account") or "").strip()]
+    grand_total = sum(float(r["total"] or 0) for r in acc_rows)
+    st.info(UI["computed_total"][lang].format(total=money(grand_total, lang)))
+
+    def clean(x):
+        return None if x is None or (isinstance(x, float) and pd.isna(x)) or str(x).strip() in ("", "None", "nan") \
+            else x
+
+    def build(names):
+        out = []
+        for r in acc_rows:
+            positions = [Position(name=str(p["name"]), isin=clean(p["isin"]), asset_class=clean(p["asset_class"]) or "other",
+                                  market_value=float(p["value"] or 0), cost_basis=clean(p["cost"]),
+                                  sector=clean(p["sector"]), market=clean(p["market"]), exchange=clean(p["exchange"]))
+                         for _, p in pos_df.iterrows()
+                         if str(p.get("account") or "").strip() == str(r["account"]).strip() and clean(p.get("name"))]
+            out.append(Account(account_name=str(r["account"]), account_type=r["type"],
+                               owner=str(clean(r["owner"]) or names), opening_date=clean(r["opened"]),
+                               total_value=float(r["total"] or 0), cash_value=float(r["cash"] or 0),
+                               positions=positions))
+        return Statement(bank_name=bank, client_names=d.get("client_names") or names, statement_date=sdate,
+                         accounts=out, grand_total=grand_total)
+    return build
+
+
 # ---------------------------------------------------------------------------
 # Session state: the list of clients lives here (samples + the ones you add)
 # ---------------------------------------------------------------------------
@@ -221,6 +316,11 @@ with st.sidebar:
         st.session_state.mode = "add"
     st.button(UI["add_client"][lang], on_click=go_add, width="stretch",
               type="primary" if st.session_state.mode == "add" else "secondary")
+
+    def go_compare():
+        st.session_state.mode = "compare"
+    st.button(UI["compare"][lang], on_click=go_compare, width="stretch",
+              type="primary" if st.session_state.mode == "compare" else "secondary")
     if not ai_unlocked:
         st.caption(UI["demo_note"][lang])
 
@@ -269,77 +369,16 @@ if st.session_state.mode == "add":
     with m_type:
         name = st.text_input(UI["household_name"][lang], placeholder="Famille Dupont")
         ty_people = people_inputs("ty", lang)
-        h1, h2, h3, h4 = st.columns(4)
-        situation = h1.selectbox(UI["fam_situation"][lang], list(SITUATIONS), 1, format_func=lambda s: SITUATIONS[s][lang])
-        parts = h2.number_input(UI["parts"][lang], 1.0, 10.0, 1.0, 0.5)
-        kids = h3.number_input(UI["children"][lang], 0, 15, 0)
-        year = h4.number_input(UI["year"][lang], 2020, 2030, 2025)
-
-        st.markdown(f"**{UI['avis_section'][lang]}**")
-        avis_vals = {}
-        cols = st.columns(4)
-        for i, (field, lbl) in enumerate(AVIS_FIELDS.items()):
-            avis_vals[field] = cols[i % 4].number_input(lbl[lang], min_value=0.0, value=None, step=100.0,
-                                                        format="%.0f", key=f"ty_{field}")
-        foreign_country = st.text_input(UI["foreign_country"][lang], "",
-                                        max_chars=2, key="ty_fc") if avis_vals["revenus_source_etrangere"] else ""
-
-        st.markdown(f"**{UI['stmt_section'][lang]}**")
-        b1, b2 = st.columns(2)
-        bank = b1.text_input(UI["bank"][lang], "Banque Exemple")
-        sdate = b2.date_input(UI["stmt_date"][lang])
-        types = list(ACCOUNT_LABELS)
-        acc_df = st.data_editor(
-            pd.DataFrame([{"account": "Compte courant", "type": "compte_courant", "owner": "", "opened": "",
-                           "total": 10000.0, "cash": 0.0}]),
-            key="ty_accounts", num_rows="dynamic", width="stretch", column_config={
-                "account": st.column_config.TextColumn(UI["col_account"][lang], required=True),
-                "type": st.column_config.SelectboxColumn(UI["col_type"][lang], options=types, required=True),
-                "owner": st.column_config.TextColumn(UI["col_owner"][lang]),
-                "opened": st.column_config.TextColumn(UI["col_open"][lang]),
-                "total": st.column_config.NumberColumn(UI["col_total"][lang], min_value=0, format="%.0f"),
-                "cash": st.column_config.NumberColumn(UI["col_cash"][lang], min_value=0, format="%.0f")})
-        st.caption(" · ".join(f"`{k}` = {v[lang]}" for k, v in ACCOUNT_LABELS.items()))
-        st.caption(UI["positions_help"][lang])
-        pos_df = st.data_editor(
-            pd.DataFrame(columns=["account", "name", "asset_class", "value", "cost"]).astype(
-                {"account": str, "name": str, "asset_class": str, "value": float, "cost": float}),
-            key="ty_positions", num_rows="dynamic", width="stretch", column_config={
-                "account": st.column_config.TextColumn(UI["col_account"][lang]),
-                "name": st.column_config.TextColumn(UI["col_position"][lang]),
-                "asset_class": st.column_config.SelectboxColumn(UI["col_class"][lang], options=list(CLASS_LABELS)),
-                "value": st.column_config.NumberColumn(UI["col_value"][lang], min_value=0, format="%.0f"),
-                "cost": st.column_config.NumberColumn(UI["col_cost"][lang], min_value=0, format="%.0f")})
-        st.caption(" · ".join(f"`{k}` = {v[lang]}" for k, v in CLASS_LABELS.items()))
-        acc_rows = [r for _, r in acc_df.iterrows() if str(r.get("account") or "").strip()]
-        grand_total = sum(float(r["total"] or 0) for r in acc_rows)
-        st.info(UI["computed_total"][lang].format(total=money(grand_total, lang)))
-
+        kids = st.number_input(UI["children"][lang], 0, 15, 0)
+        build_avis = avis_form("ty", lang)
+        build_stmt = statement_form("ty", lang)
         if st.button(UI["save_client"][lang], type="primary"):
             try:
-                people = ty_people
-                if not people:
+                if not ty_people:
                     raise ValueError(UI["col_name"][lang] + "?")
-                names = " & ".join(p["name"] for p in people)
-                accounts = []
-                for r in acc_rows:
-                    positions = [Position(name=str(p["name"]), asset_class=p["asset_class"] or "other",
-                                          market_value=float(p["value"] or 0),
-                                          cost_basis=None if pd.isna(p["cost"]) else float(p["cost"]))
-                                 for _, p in pos_df.iterrows()
-                                 if str(p.get("account") or "").strip() == str(r["account"]).strip()
-                                 and str(p.get("name") or "").strip()]
-                    accounts.append(Account(account_name=str(r["account"]), account_type=r["type"],
-                                            owner=str(r["owner"] or names), opening_date=str(r["opened"] or "") or None,
-                                            total_value=float(r["total"] or 0), cash_value=float(r["cash"] or 0),
-                                            positions=positions))
-                avis = AvisImpot(declarants=names, annee_revenus=int(year), situation_famille=situation,
-                                 nombre_parts=parts, pays_revenus_etrangers=(foreign_country or None),
-                                 **avis_vals)
-                stmt = Statement(bank_name=bank, client_names=names, statement_date=str(sdate),
-                                 accounts=accounts, grand_total=grand_total)
-                data = {"profile": {"people": people, "children": int(kids)},
-                        "avis": avis.model_dump(), "statement": stmt.model_dump()}
+                names = " & ".join(p["name"] for p in ty_people)
+                data = {"profile": {"people": ty_people, "children": int(kids)},
+                        "avis": build_avis(names).model_dump(), "statement": build_stmt(names).model_dump()}
                 add_client(data, name.strip() or names)
                 st.rerun()
             except Exception as e:
@@ -361,6 +400,59 @@ if st.session_state.mode == "add":
     def go_back():
         st.session_state.mode = "view"
     st.button(UI["back"][lang], on_click=go_back)
+    st.stop()
+
+# ===========================================================================
+# PAGE C: COMPARE CLIENTS
+# ===========================================================================
+if st.session_state.mode == "compare":
+    st.subheader(UI["compare"][lang])
+    st.caption(UI["compare_caption"][lang])
+    rows, mix = [], []
+    for k in st.session_state.clients:
+        c = ClientFile(**st.session_state.clients[k]["data"])
+        fl = run_rules(c, lang)
+        tot = c.statement.grand_total or 1
+        stocks_ = [p.market_value for a in c.statement.accounts for p in a.positions if p.asset_class == "equity"]
+        invested = sum(p.market_value for a in c.statement.accounts for p in a.positions
+                       if p.asset_class in ("equity", "fund"))
+        rate = marginal_rate(c.avis.revenu_imposable, c.avis.nombre_parts) if c.avis.revenu_imposable else 0
+        rows.append({UI["client"][lang]: label_of(k, lang).split(":")[0],
+                     UI["k_assets"][lang]: c.statement.grand_total,
+                     UI["k_income"][lang]: c.avis.revenu_imposable,
+                     UI["k_tmi"][lang]: rate * 100,
+                     UI["k_cash"][lang]: total_cash(c) / tot * 100,
+                     UI["equity_share"][lang]: invested / tot * 100,
+                     UI["k_stock"][lang]: (max(stocks_) / tot * 100) if stocks_ else 0,
+                     UI["n_flags"][lang]: len(fl),
+                     UI["n_high"][lang]: sum(f.priority == "high" for f in fl)})
+        _, by_cls = asset_split(c.statement)
+        for i, key in enumerate(CLASS_ORDER):
+            if by_cls.get(key):
+                mix.append({"client": label_of(k, lang).split(":")[0], "key": key, "idx": i,
+                            "name": CLASS_LABELS[key][lang], "value": by_cls[key], "pct": pct(by_cls[key] / tot, lang)})
+    pcol = lambda lbl: st.column_config.ProgressColumn(lbl, format="%.0f%%", min_value=0, max_value=100)  # noqa: E731
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", column_config={
+        UI["k_assets"][lang]: st.column_config.NumberColumn(format="euro"),
+        UI["k_income"][lang]: st.column_config.NumberColumn(format="euro"),
+        UI["k_tmi"][lang]: st.column_config.NumberColumn(format="%.0f%%"),
+        UI["k_cash"][lang]: pcol(UI["k_cash"][lang]),
+        UI["equity_share"][lang]: pcol(UI["equity_share"][lang]),
+        UI["k_stock"][lang]: pcol(UI["k_stock"][lang])})
+    st.markdown(f"**{UI['compare_mix'][lang]}**")
+    dfm = pd.DataFrame(mix)
+    bars = alt.Chart(dfm).mark_bar(stroke="#ffffff", strokeWidth=2, height=26).encode(
+        y=alt.Y("client:N", title=None, axis=alt.Axis(labelLimit=260, ticks=False, domain=False)),
+        x=alt.X("value:Q", stack="normalize", title=None, axis=alt.Axis(format="%", grid=False, tickCount=4)),
+        color=alt.Color("key:N", scale=alt.Scale(domain=CLASS_ORDER, range=PALETTE[:len(CLASS_ORDER)]),
+                        legend=None),
+        order=alt.Order("idx:Q"),
+        tooltip=[alt.Tooltip("client:N", title=UI["client"][lang]), alt.Tooltip("name:N", title=UI["slice"][lang]),
+                 alt.Tooltip("value:Q", format=",.0f", title="€"), alt.Tooltip("pct:N", title="%")])
+    st.altair_chart(bars.properties(height=60 * len(rows) + 20).configure_view(stroke=None), width="stretch")
+    st.markdown(" &nbsp; ".join(f'<span class="sw" style="background:{PALETTE[i]};display:inline-block;width:11px;'
+                                f'height:11px;border-radius:3px"></span> {CLASS_LABELS[k][lang]}'
+                                for i, k in enumerate(CLASS_ORDER) if k in set(dfm["key"])), unsafe_allow_html=True)
     st.stop()
 
 if cid is None:
@@ -385,16 +477,16 @@ with st.sidebar:
             name = st.text_input(UI["name"][lang], d["name"], key=f"{cid}n{i}")
             age = st.number_input(UI["age"][lang], 18, 110, d["age"], key=f"{cid}a{i}")
             choices = COUNTRY_CHOICES + [c for c in d["nationalities"] if c not in COUNTRY_CHOICES]
-            nats = st.multiselect(UI["nationalities"][lang], choices, d["nationalities"], key=f"{cid}nat{i}",
+            nats = st.multiselect(UI["nationalities"][lang], choices, d["nationalities"], key=f"{cid}nat{i}{lang}",
                                   format_func=fmt)
             res_choices = choices + ([d["country_of_residence"]] if d["country_of_residence"] not in choices else [])
             res = st.selectbox(UI["residence"][lang], res_choices, res_choices.index(d["country_of_residence"]),
-                               key=f"{cid}r{i}", format_func=fmt)
+                               key=f"{cid}r{i}{lang}", format_func=fmt)
             work_choices = ["None"] + res_choices
             if d["country_of_work"] and d["country_of_work"] not in work_choices:
                 work_choices.append(d["country_of_work"])
             work = st.selectbox(UI["work"][lang], work_choices, work_choices.index(d["country_of_work"] or "None"),
-                                key=f"{cid}w{i}",
+                                key=f"{cid}w{i}{lang}",
                                 format_func=lambda c: UI["no_work"][lang] if c == "None" else fmt(c))
             people.append(Person(name=name, age=age, nationalities=nats, country_of_residence=res,
                                  country_of_work=None if work == "None" else work))
@@ -415,21 +507,22 @@ per_room = (avis.plafond_per_declarant1 or 0) + (avis.plafond_per_declarant2 or 
 n_ok = sum(c.passed for c in checks)
 
 st.markdown(f"### {label_of(cid, lang)}")
-tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_brief"][lang],
-                f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})", UI["t_data"][lang], UI["t_sources"][lang],
-                UI["t_how"][lang]])
+tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_portfolio"][lang],
+                UI["t_sim"][lang], UI["t_brief"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})",
+                UI["t_data"][lang], UI["t_sources"][lang], UI["t_how"][lang]])
+T_OVERVIEW, T_FLAGS, T_PORTFOLIO, T_SIM, T_BRIEF, T_CHECKS, T_DATA, T_SOURCES, T_HOW = tabs
 
 # ---- 1. OVERVIEW ----------------------------------------------------------
-with tabs[0]:
+with T_OVERVIEW:
     st.subheader(UI["household"][lang])
     cols = st.columns(len(people) + 1)
     for col, p in zip(cols, people):
         nat = " ".join(flag(c) for c in p.nationalities)
-        work = (f"{UI['works_in'][lang]} {flag(p.country_of_work)} {country(p.country_of_work, lang)}"
-                if p.country_of_work else UI["no_work"][lang].lower())
+        work = (f"{flag(p.country_of_work)} {country(p.country_of_work, lang)}"
+                if p.country_of_work else UI["no_work"][lang])
         col.markdown(f'<div class="person"><b>{p.name}</b><br>{p.age} {UI["years"][lang]} · {nat}<br>'
                      f'{UI["lives_in"][lang]} {flag(p.country_of_residence)} '
-                     f'{country(p.country_of_residence, lang)}, {work}</div>', unsafe_allow_html=True)
+                     f'{country(p.country_of_residence, lang)}<br>{UI["works_in"][lang]} {work}</div>', unsafe_allow_html=True)
     family = UI["couple"][lang] if avis.situation_famille == "marie_pacse" else SITUATIONS[avis.situation_famille][lang]
     cols[-1].markdown(f'<div class="person"><b>{UI["family"][lang]}</b><br>{family}, {children} '
                       f'{UI["children"][lang].lower()}<br>{avis.nombre_parts:g} {UI["tax_parts"][lang]}</div>',
@@ -466,7 +559,7 @@ with tabs[0]:
                        f"client_{cid}.json", "application/json")
 
 # ---- 2. FLAGS ---------------------------------------------------------------
-with tabs[1]:
+with T_FLAGS:
     st.caption(UI["flags_caption"][lang])
     badge = {"high": f":red-background[**{UI['HIGH'][lang]}**]",
              "medium": f":orange-background[**{UI['MEDIUM'][lang]}**]",
@@ -489,7 +582,7 @@ with tabs[1]:
     st.caption(UI["not_shown"][lang])
 
 # ---- 3. BRIEF ---------------------------------------------------------------
-with tabs[2]:
+with T_BRIEF:
     brief = None
     if ai_unlocked:
         if st.button(UI["brief_ai"][lang], type="primary"):
@@ -515,13 +608,13 @@ with tabs[2]:
         st.markdown(brief)
 
 # ---- 4. CHECKS --------------------------------------------------------------
-with tabs[3]:
+with T_CHECKS:
     st.caption(UI["checks_caption"][lang])
     for c in checks:
         (st.success if c.passed else st.error)(f"**{c.name}**  \n{c.detail}", icon="✅" if c.passed else "⚠️")
 
 # ---- 5. DOCUMENTS & DATA ----------------------------------------------------
-with tabs[4]:
+with T_DATA:
     if not record["added"]:
         st.markdown(UI["originals"][lang])
         b1, b2, _ = st.columns([1, 1, 2])
@@ -533,7 +626,11 @@ with tabs[4]:
     d1, d2 = st.columns(2)
     with d1:
         st.markdown(f"*{UI['tax_notice'][lang]}*")
-        rows = [(AVIS_FIELDS.get(k, {}).get(lang, k.replace("_", " ")), v)
+        names_ = {**AVIS_FIELDS, "declarants": {"en": "Names", "fr": "Déclarants", "de": "Namen"},
+                  "annee_revenus": UI["year"], "situation_famille": UI["fam_situation"], "nombre_parts": UI["parts"],
+                  "pays_revenus_etrangers": UI["foreign_country"]}
+        rows = [(names_.get(k, {}).get(lang, k.replace("_", " ")),
+                 SITUATIONS[v][lang] if k == "situation_famille" else (f"{v:,.0f}" if isinstance(v, float) and k != "nombre_parts" else v))
                 for k, v in avis.model_dump().items() if v is not None]
         st.dataframe(pd.DataFrame(rows, columns=[UI["field"][lang], UI["value"][lang]]).astype(str),
                      hide_index=True, width="stretch")
@@ -553,7 +650,7 @@ with tabs[4]:
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 # ---- 6. SOURCES -------------------------------------------------------------
-with tabs[5]:
+with T_SOURCES:
     st.caption(UI["sources_caption"][lang])
     st.dataframe(pd.DataFrame([{"Value": str(n.value) if not isinstance(n.value, list) else "see brackets",
                                 "Kind": n.kind, "Meaning": n.meaning, "Source": n.source, "Link": n.url or None,
@@ -573,7 +670,7 @@ with tabs[5]:
                  hide_index=True)
 
 # ---- 7. HOW IT WORKS --------------------------------------------------------
-with tabs[6]:
+with T_HOW:
     h = HOW[lang]
     st.subheader(h["problem_t"])
     st.markdown(h["problem"])
@@ -596,3 +693,178 @@ with tabs[6]:
     st.subheader(h["built_t"])
     st.markdown(f"Python · Claude API (Anthropic) · pdfplumber · Pydantic · Streamlit · Altair · ReportLab · "
                 f"pytest. [{UI['code'][lang]}]({GITHUB}).")
+
+# ---- PORTFOLIO --------------------------------------------------------------
+with T_PORTFOLIO:
+    st.caption(UI["pf_caption"][lang])
+    prow = positions_table(statement)
+    if not prow:
+        st.info(UI["no_positions"][lang])
+    else:
+        df = pd.DataFrame([{
+            UI["col_position"][lang]: r["name"], UI["col_class"][lang]: CLASS_LABELS[r["asset_class"]][lang],
+            UI["col_sector"][lang]: SECTORS[r["sector"]][lang], UI["col_market"][lang]: MARKETS[r["market"]][lang],
+            UI["col_exchange"][lang]: r["exchange"], UI["col_account"][lang]: r["account"],
+            UI["col_value"][lang]: r["value"], UI["col_weight"][lang]: r["weight"] * 100,
+            UI["col_gain"][lang]: r["gain"], UI["col_gain_pct"][lang]: None if r["gain_pct"] is None else r["gain_pct"] * 100,
+        } for r in sorted(prow, key=lambda r: -r["value"])])
+        st.dataframe(df, hide_index=True, width="stretch", column_config={
+            UI["col_value"][lang]: st.column_config.NumberColumn(format="euro"),
+            UI["col_weight"][lang]: st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100),
+            UI["col_gain"][lang]: st.column_config.NumberColumn(format="euro"),
+            UI["col_gain_pct"][lang]: st.column_config.NumberColumn(format="%+.0f%%")})
+        st.caption(UI["pf_how"][lang])
+        invested_total = sum(r["value"] for r in prow)
+        by_sector, by_market = {}, {}
+        for r in prow:
+            by_sector[r["sector"]] = by_sector.get(r["sector"], 0) + r["value"]
+            by_market[r["market"]] = by_market.get(r["market"], 0) + r["value"]
+        # Keep the 8 colours for the biggest sectors in a fixed order (the order of the SECTORS table)
+        sector_order = [k for k in SECTORS if k in by_sector][:len(PALETTE)]
+        market_order = [k for k in MARKETS if k in by_market]
+        p1, _, p2 = st.columns([10, 1, 10])
+        with p1:
+            donut(by_sector, sector_order, SECTORS, invested_total, UI["chart_sector"][lang], lang,
+                  center=UI["invested"][lang])
+        with p2:
+            donut(by_market, market_order, MARKETS, invested_total, UI["chart_market"][lang], lang,
+                  center=UI["invested"][lang])
+
+# ---- SIMULATIONS ------------------------------------------------------------
+with T_SIM:
+    st.caption(UI["sim_intro"][lang])
+
+    # 1. PER
+    with st.container(border=True):
+        st.markdown(f"#### {UI['sim_per_t'][lang]}")
+        room = sim.per_room(client)
+        if not sim.per_eligible(client) or room <= 0:
+            st.info(UI["sim_per_none"][lang])
+        else:
+            amount = st.slider(UI["sim_per_amount"][lang], 0, int(room), min(5000, int(room)), 500,
+                               format="%d €", key=f"{cid}_per")
+            r = sim.per_simulation(client, amount)
+            m = st.columns(4)
+            # Start from the real tax on the notice; the brackets only give the difference.
+            real = avis.impot_net if avis.impot_net is not None else r["tax_before"]
+            m[0].metric(UI["sim_tax_before"][lang], money(real, lang))
+            m[1].metric(UI["sim_tax_after"][lang], money(max(real - r["saving"], 0), lang))
+            m[2].metric(UI["sim_saving"][lang], money(r["saving"], lang))
+            m[3].metric(UI["sim_real_cost"][lang], money(r["real_cost"], lang))
+            if avis.revenus_source_etrangere:
+                st.warning(UI["sim_foreign"][lang], icon="⚠️")
+
+    # 2. Flat tax or tax scale
+    with st.container(border=True):
+        st.markdown(f"#### {UI['sim_flat_t'][lang]}")
+        st.caption(UI["sim_flat_help"][lang])
+        i1, i2, i3 = st.columns(3)
+        div = i1.number_input(UI["dividends"][lang], 0, 10_000_000, int(avis.revenus_capitaux_mobiliers or 0), 500,
+                              key=f"{cid}_div")
+        intr = i2.number_input(UI["interest"][lang], 0, 10_000_000, 0, 500, key=f"{cid}_int")
+        gns = i3.number_input(UI["gains"][lang], 0, 10_000_000, int(avis.plus_values_mobilieres or 0), 500,
+                              key=f"{cid}_gains")
+        if div + intr + gns > 0:
+            r = sim.flat_vs_scale(client, div, intr, gns)
+            table = pd.DataFrame([
+                {"": UI["income_tax"][lang], UI["flat_tax"][lang]: money(r["flat_ir"], lang),
+                 UI["scale"][lang]: money(r["scale_ir"], lang)},
+                {"": UI["social"][lang], UI["flat_tax"][lang]: money(r["social"], lang),
+                 UI["scale"][lang]: money(r["social"], lang)},
+                {"": UI["csg_back"][lang], UI["flat_tax"][lang]: money(0, lang),
+                 UI["scale"][lang]: "−" + money(r["csg_saving"], lang)},
+                {"": f"**{UI['total_cost'][lang]}**", UI["flat_tax"][lang]: money(r["flat"], lang),
+                 UI["scale"][lang]: money(r["scale"], lang)}])
+            st.table(table.set_index(""))
+            key = "best_flat" if r["best"] == "flat" else "best_scale"
+            st.success(UI[key][lang].format(d=money(r["difference"], lang)))
+            st.caption(UI["rule_thumb"][lang])
+
+    # 3. Portfolio
+    with st.container(border=True):
+        st.markdown(f"#### {UI['sim_pf_t'][lang]}")
+        cash_now = sum(a.total_value for a in statement.accounts if a.account_type in ("compte_courant", "livret"))
+        c1, c2 = st.columns([2, 1])
+        invest = c1.slider(UI["sim_invest"][lang], 0, int(cash_now), 0, 1000, format="%d €", key=f"{cid}_inv")
+        target = c2.selectbox(UI["sim_target"][lang], ["assurance_vie", "pea", "compte_titres"],
+                              format_func=lambda k: ACCOUNT_LABELS[k][lang], key=f"{cid}_target")
+        sell = 0.0
+        if top_stock:
+            sell = st.slider(UI["sim_sell"][lang].format(name=top_stock[0]), 0, 100, 0, 5, format="%d%%",
+                             key=f"{cid}_sell") / 100
+        new_client, info = sim.portfolio_what_if(client, invest, target, sell)
+        new_total = new_client.statement.grand_total or 1
+        new_stocks = [p.market_value for a in new_client.statement.accounts for p in a.positions
+                      if p.asset_class == "equity"]
+        m = st.columns(4)
+        m[0].metric(UI["k_assets"][lang], money(new_client.statement.grand_total, lang),
+                    delta=money(new_client.statement.grand_total - statement.grand_total, lang)
+                    if info["tax"] else None, delta_color="inverse")
+        d_cash = (total_cash(new_client) / new_total - cash / total) * 100
+        d_stock = ((max(new_stocks) / new_total if new_stocks else 0) - (top_stock[1] / total if top_stock else 0)) * 100
+        m[1].metric(UI["k_cash"][lang], pct(total_cash(new_client) / new_total, lang),
+                    delta=f"{d_cash:+.0f} pts" if round(d_cash) else None, delta_color="off")
+        m[2].metric(UI["k_stock"][lang], pct(max(new_stocks) / new_total, lang) if new_stocks else "-",
+                    delta=f"{d_stock:+.0f} pts" if round(d_stock) else None, delta_color="off")
+        m[3].metric(UI["sim_sale_tax"][lang], money(info["tax"], lang))
+        new_flags = {f.rule_id: f for f in run_rules(new_client, lang)}
+        old_flags = {f.rule_id: f for f in flags}
+        st.markdown(f"**{UI['flags_after'][lang]}**")
+        lines = []
+        for rid, f in old_flags.items():
+            lines.append(f"- {'🟢' if rid not in new_flags else '⚪'} {f.title}: "
+                         f"**{UI['flag_gone'][lang] if rid not in new_flags else UI['flag_stays'][lang]}**")
+        for rid, f in new_flags.items():
+            if rid not in old_flags:
+                lines.append(f"- 🟠 {f.title}: **{UI['flag_new'][lang]}**")
+        st.markdown("\n".join(lines) or "-")
+
+# ---- UPDATE THE DOCUMENTS OF THIS CLIENT ------------------------------------
+with T_DATA:
+    st.divider()
+    st.markdown(f"#### {UI['update_t'][lang]}")
+    st.caption(UI["update_help"][lang])
+
+    def save_part(part, value):
+        st.session_state.clients[cid]["data"][part] = value
+        st.session_state[f"upd_ok_{cid}"] = True
+
+    if st.session_state.pop(f"upd_ok_{cid}", False):
+        st.success(UI["upd_done"][lang])
+    names_now = " & ".join(p.name for p in people)
+    with st.expander(UI["upd_avis"][lang]):
+        pdf = st.file_uploader(UI["upd_pdf"][lang], type="pdf", disabled=not ai_unlocked, key=f"{cid}_upd_avis_pdf")
+        if not ai_unlocked:
+            st.caption("🔒 " + UI["ai_locked"][lang])
+        elif pdf and st.button(UI["read_ai"][lang], key=f"{cid}_upd_avis_ai"):
+            from engine.extractor import extract_avis
+            from engine.pdf_reader import read_pdf_text
+            with st.spinner(UI["reading"][lang]):
+                save_part("avis", extract_avis(read_pdf_text(pdf)).model_dump())
+                st.rerun()
+        st.markdown(UI["upd_type"][lang])
+        build = avis_form(f"{cid}_upd_avis_{record.get('v', 0)}", lang, base["avis"])
+        if st.button(UI["upd_save"][lang], key=f"{cid}_upd_avis_save", type="primary"):
+            try:
+                save_part("avis", build(names_now).model_dump())
+                st.rerun()
+            except Exception as e:
+                st.error(UI["error"][lang].format(e=e))
+    with st.expander(UI["upd_stmt"][lang]):
+        pdf = st.file_uploader(UI["upd_pdf"][lang], type="pdf", disabled=not ai_unlocked, key=f"{cid}_upd_stmt_pdf")
+        if not ai_unlocked:
+            st.caption("🔒 " + UI["ai_locked"][lang])
+        elif pdf and st.button(UI["read_ai"][lang], key=f"{cid}_upd_stmt_ai"):
+            from engine.extractor import extract_statement
+            from engine.pdf_reader import read_pdf_text
+            with st.spinner(UI["reading"][lang]):
+                save_part("statement", extract_statement(read_pdf_text(pdf)).model_dump())
+                st.rerun()
+        st.markdown(UI["upd_type"][lang])
+        build_s = statement_form(f"{cid}_upd_stmt_{record.get('v', 0)}", lang, base["statement"])
+        if st.button(UI["upd_save"][lang], key=f"{cid}_upd_stmt_save", type="primary"):
+            try:
+                save_part("statement", build_s(names_now).model_dump())
+                st.rerun()
+            except Exception as e:
+                st.error(UI["error"][lang].format(e=e))

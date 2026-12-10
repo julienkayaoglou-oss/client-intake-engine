@@ -25,8 +25,9 @@ def acc(name, type_, owner, total, cash=0, opened=None, positions=()):
             "total_value": total, "cash_value": cash, "positions": list(positions)}
 
 
-def pos(name, cls, value, cost=None, isin=None):
-    return {"name": name, "isin": isin, "asset_class": cls, "market_value": value, "cost_basis": cost}
+def pos(name, cls, value, cost=None, isin=None, market=None):
+    return {"name": name, "isin": isin, "asset_class": cls, "market_value": value, "cost_basis": cost,
+            "sector": None, "market": market, "exchange": None}
 
 
 def avis(**kw):
@@ -61,12 +62,12 @@ CLIENTS = {
             acc("Compte-titres joint", "compte_titres", "Joint", 181500, 3600, "2016-05-02", [
                 pos("TotalEnergies SE", "equity", 52000, 38000, "FR0000120271"),
                 pos("Air Liquide", "equity", 21400, 15900, "FR0000120073"),
-                pos("ETF MSCI World (fictional fund)", "fund", 96300, 71000),
-                pos("Kering", "equity", 8200, 19500, "FR0000121485")]),
+                pos("ETF MSCI World (fictional fund)", "fund", 96300, 71000, market="WORLD"),
+                pos("Apple Inc.", "equity", 8200, 5100, "US0378331005")]),
             acc("Assurance-vie Horizon", "assurance_vie", "Hélène Mercier", 125000, 0, "2014-03-12", [
-                pos("Fonds euros", "fonds_euros", 85000), pos("UC Actions Monde (fictional fund)", "fund", 40000)]),
+                pos("Fonds euros", "fonds_euros", 85000), pos("UC Actions Monde (fictional fund)", "fund", 40000, market="WORLD")]),
             acc("PER Individuel", "per", "Hélène Mercier", 31000, 0, "2023-01-10", [
-                pos("Gestion pilotée Équilibre (fictional)", "fund", 31000)])]},
+                pos("Gestion pilotée Équilibre (fictional)", "fund", 31000, market="WORLD")])]},
     },
     # -----------------------------------------------------------------------
     "durand": {
@@ -92,11 +93,11 @@ CLIENTS = {
             acc("Compte-titres joint", "compte_titres", "Joint", 595000, 40000, "1995-09-15", [
                 pos("LVMH", "equity", 310000, 120000, "FR0000121014"),
                 pos("Sanofi", "equity", 95000, 80000, "FR0000120578"),
-                pos("Fonds obligataire euro (fictional fund)", "bond", 150000, 148000)]),
+                pos("Fonds obligataire euro (fictional fund)", "bond", 150000, 148000, market="EU")]),
             acc("Assurance-vie Patrimoine", "assurance_vie", "Bernard Durand", 700000, 0, "1998-06-01", [
-                pos("Fonds euros", "fonds_euros", 520000), pos("UC Europe (fictional fund)", "fund", 180000)]),
+                pos("Fonds euros", "fonds_euros", 520000), pos("UC Europe (fictional fund)", "fund", 180000, market="EU")]),
             acc("PEA", "pea", "Monique Durand", 140000, 0, "2005-02-10", [
-                pos("ETF Europe (fictional fund)", "fund", 140000, 90000)])]},
+                pos("ETF Europe (fictional fund)", "fund", 140000, 90000, market="EU")])]},
     },
     # -----------------------------------------------------------------------
     "martin": {
@@ -117,7 +118,7 @@ CLIENTS = {
             acc("Livret A", "livret", "Léa Martin", 22950, 22950),
             acc("LDDS", "livret", "Léa Martin", 12000, 12000),
             acc("Compte-titres", "compte_titres", "Léa Martin", 9000, 500, "2024-09-01", [
-                pos("ETF MSCI World (fictional fund)", "fund", 8500, 7600)])]},
+                pos("ETF MSCI World (fictional fund)", "fund", 8500, 7600, market="WORLD")])]},
     },
 }
 
