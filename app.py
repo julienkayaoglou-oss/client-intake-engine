@@ -143,7 +143,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # Three looks to choose from (?look=a, b or c). The user picks one, then the others go.
-LOOK = st.query_params.get("look", "b")
+LOOK = st.query_params.get("look", "d")
 LOOKS = {
     # A: soft mint. Light green page, white cards, pastel number cards.
     "a": """
@@ -170,6 +170,25 @@ LOOKS = {
 .kpi:nth-child(5n+1) .ic {--icbg:#bfe5d1;} .kpi:nth-child(5n+2) .ic {--icbg:#c7d9f6;}
 .kpi:nth-child(5n+3) .ic {--icbg:#ddd0f3;} .kpi:nth-child(5n+4) .ic {--icbg:#f6dca6;}
 .kpi:nth-child(5n+5) .ic {--icbg:#f7c3b5;}
+""",
+    # D: between A and B. Soft mint page, a light green band on top, pastel number cards.
+    "d": """
+.stApp, [data-testid="stHeader"] {background:#f3f8f5;}
+.hello, .chead {background:linear-gradient(0deg,#d9efe3,#d9efe3); border:none; border-radius:18px;}
+.hello {padding:1.5rem 1.8rem;}
+.chead {padding:1.3rem 1.6rem;}
+.hello h1, .chead h2 {color:#0f5c46;}
+.hello p, .chead .sub, .chead .no {color:#3f6b5c;}
+.stats div {background:rgba(255,255,255,.75);}
+.chead .tags > span {background:rgba(255,255,255,.75);}
+.chead .cc {background:#fff;}
+.chead .av {background:#fff !important;}
+.kpi:nth-child(5n+1) {background:#e3f3ea; border-color:transparent;}
+.kpi:nth-child(5n+2) {background:#e6eefb; border-color:transparent;}
+.kpi:nth-child(5n+3) {background:#f0eafa; border-color:transparent;}
+.kpi:nth-child(5n+4) {background:#fcf1dc; border-color:transparent;}
+.kpi:nth-child(5n+5) {background:#fde9e3; border-color:transparent;}
+.kpi .ic {display:none;}
 """,
     # C: warm. Cream page, coloured top on each client card, coral touches.
     "c": """
@@ -243,7 +262,7 @@ def donut(data: dict, order: list, labels: dict, total: float, title: str, lang:
     c2 = center.mark_text(fontSize=12, color="#666", dy=14).encode(text="b:N")
     st.markdown(f'<div class="ctitle2">{title}</div>', unsafe_allow_html=True)
     chart = (ring + labels_ + c1 + c2).properties(height=300)
-    st.altair_chart(chart.configure_view(stroke=None), width="stretch")
+    st.altair_chart(chart.configure(background="transparent").configure_view(stroke=None), width="stretch")
     legend = "".join(
         f'<tr><td><span class="sw" style="background:{r["color"]}"></span>{r["name"]}</td>'
         f'<td class="num">{money(r["value"], lang)}</td><td class="num"><b>{r["pct"]}</b></td></tr>'
