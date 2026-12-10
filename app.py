@@ -33,7 +33,7 @@ from engine.news import GROUPS as NEWS_GROUPS, NEWS, NEWS_CHECKED, STATUS as NEW
 from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, HOW, RULES_TABLE, SAMPLE_LABELS,
                             SITUATIONS, STEPS, UI)
 from engine.validator import run_checks
-from engine import estate as est, fees as feesmod, followup, retirement, suitability as suit, wealth
+from engine import estate as est, fees as feesmod, followup, kyc as kycmod, retirement, suitability as suit, wealth, worldmap
 
 load_dotenv()  # reads ANTHROPIC_API_KEY (and APP_PASSWORD) from the .env file on your computer
 st.set_page_config(page_title="Client Intake Engine", page_icon=":material/account_balance:", layout="wide")
@@ -807,7 +807,8 @@ if st.session_state.mode == "compare":
         rows.append({UI["client_no"][lang]: no_of(k), UI["client"][lang]: label_of(k, lang).split(":")[0],
                      UI["k_net"][lang]: wealth.net_wealth(c)["net"],
                      UI["k_assets"][lang]: c.statement.grand_total,
-                     UI["t_profile"][lang]: suit.PROFILES[suit.profile(c.profile.risk)["level"]][lang] if c.profile.risk else "–",
+                     UI["t_profile"][lang]: suit.PROFILES[suit.profile_for(c)["level"]][lang] if c.profile.risk else "–",
+                     UI["kyc_score"][lang]: kycmod.check(c)["score"] * 100,
                      UI["k_income"][lang]: c.avis.revenu_imposable,
                      UI["k_tmi"][lang]: rate * 100,
                      UI["k_cash"][lang]: total_cash(c) / tot * 100,
@@ -826,6 +827,7 @@ if st.session_state.mode == "compare":
         UI["k_assets"][lang]: st.column_config.NumberColumn(UI['k_assets'][lang] + ' (€)', format="localized"),
         UI["k_income"][lang]: st.column_config.NumberColumn(UI['k_income'][lang] + ' (€)', format="localized"),
         UI["k_tmi"][lang]: st.column_config.NumberColumn(format="%.0f%%"),
+        UI["kyc_score"][lang]: pcol(UI["kyc_score"][lang]),
         UI["k_cash"][lang]: pcol(UI["k_cash"][lang]),
         UI["equity_share"][lang]: pcol(UI["equity_share"][lang]),
         UI["k_stock"][lang]: pcol(UI["k_stock"][lang])})
@@ -881,7 +883,7 @@ with pop_col.popover(UI["edit_profile"][lang], width="stretch"):
                                 key=f"{cid}w{i}{lang}",
                                 format_func=lambda c: UI["no_work"][lang] if c == "None" else fmt(c))
             people.append(Person(name=name, age=age, nationalities=nats, country_of_residence=res,
-                                 country_of_work=None if work == "None" else work))
+                                 country_of_work=None if work == "None" else work, kyc=d.get("kyc")))
     children = st.number_input(UI["children"][lang], 0, 15, base["profile"]["children"], key=f"{cid}kids")
     bp = base["profile"]
     u_opts = UI["union_opts"][lang]
@@ -928,9 +930,21 @@ nw = wealth.net_wealth(client)
 ifi_r = wealth.ifi(client)
 bud = wealth.budget_view(client)
 emerg = wealth.emergency(client, cash)
-risk_p = suit.profile(client.profile.risk) if client.profile.risk else None
+risk_p = suit.profile_for(client)
+kyc_r = kycmod.check(client)
 ade = suit.adequacy(client, risk_p["max_sri"]) if risk_p else None
 fee_r = feesmod.fees(client)
+
+
+def save_many(updates: dict, tab=None):
+    """Store several facts at once (keys of the profile; 'people' items are merged person by person)."""
+    prof_ = st.session_state.clients[cid]["data"]["profile"]
+    for k, v in updates.items():
+        prof_[k] = v
+    st.session_state[f"saved_{cid}"] = True
+    if tab:
+        st.session_state[f"tab_{cid}"] = tab
+    st.rerun()
 
 
 def save_profile(key, value, tab=None):
@@ -1003,12 +1017,17 @@ with exp_col.popover(UI["deck_btn"][lang], icon=":material/slideshow:", width="s
                            mime="application/pdf")
 # After a save, stay on the tab where the advisor was (labels with counts can change after a save).
 _tab_labels = [UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_bilan"][lang],
-               UI["t_portfolio"][lang], UI["t_profile"][lang], f"{UI['t_news'][lang]} ({len(news_items)})",
+               UI["t_portfolio"][lang], UI["t_know"][lang], f"{UI['t_news'][lang]} ({len(news_items)})",
                UI["t_sim"][lang], UI["t_estate"][lang], UI["t_brief2"][lang], UI["t_file"][lang]]
 _goto = st.session_state.get(f"tab_{cid}")
-_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[4], "follow": _tab_labels[8]}.get(_goto)
+_tab_default = {"bilan": _tab_labels[2], "profile": _tab_labels[4], "kyc": _tab_labels[4],
+                "follow": _tab_labels[8]}.get(_goto)
 tabs = st.tabs(_tab_labels, default=_tab_default)
-T_OVERVIEW, T_FLAGS, T_BILAN, T_PORTFOLIO, T_PRO, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
+T_OVERVIEW, T_FLAGS, T_BILAN, T_PORTFOLIO, T_KNOW, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
+with T_KNOW:
+    T_MAP, T_KYC, T_PRO = st.tabs([UI["t_map"][lang], f'{UI["t_kyc"][lang]} ({pct(kyc_r["score"], lang)})', UI["t_profile"][lang]],
+                                  default={"profile": UI["t_profile"][lang],
+                                           "kyc": f'{UI["t_kyc"][lang]} ({pct(kyc_r["score"], lang)})'}.get(_goto))
 if st.session_state.pop(f"saved_{cid}", False):
     st.toast(UI["saved"][lang], icon=":material/check:")
 with T_BRIEF:
@@ -1676,23 +1695,220 @@ with T_BILAN:
                   cols=4)
         st.caption(UI["bud_note"][lang])
 
-# ---- INVESTOR PROFILE (MiFID II) ---------------------------------------------
+# ---- PERSONAL MAP ------------------------------------------------------------
+with T_MAP:
+    st.caption(UI["map_intro"][lang])
+    _mui = {k: UI[k][lang] for k in UI if k.startswith("map_")}
+    _mui.update(union_opts=UI["union_opts"][lang], regime_opts=UI["regime_opts"][lang])
+    with st.container(border=True):
+        st.graphviz_chart(worldmap.dot(client, lang, _mui, UI["re_kinds"][lang],
+                                       {k: v[lang] for k, v in ACCOUNT_LABELS.items()}), width="stretch")
+    st.caption(UI["map_legend"][lang])
+
+# ---- KYC FILE: identity, tax residence, origin of the money, exposure, family ----
+with T_KYC:
+    st.caption(UI["kyc_intro"][lang])
+    taxes = (["FATCA"] if kyc_r["us"] else []) + (["CRS"] if kyc_r["abroad"] else [])
+    kpi_cards([(UI["kyc_score"][lang], pct(kyc_r["score"], lang),
+                UI["kyc_score_sub"][lang].format(d=kyc_r["done"], t=kyc_r["total"]), kyc_r["score"] < 1),
+               (UI["kyc_vig"][lang], UI["kyc_vig_enh" if kyc_r["enhanced"] else "kyc_vig_std"][lang],
+                UI["kyc_vig_sub_enh" if kyc_r["enhanced"] else "kyc_vig_sub_std"][lang], kyc_r["enhanced"]),
+               (UI["kyc_tax"][lang], " · ".join(taxes) if taxes else UI["kyc_tax_none"][lang], UI["kyc_tax_sub"][lang],
+                False)], cols=3)
+    st.progress(kyc_r["score"])
+    st.markdown(f'<div class="section">{UI["kyc_missing_t"][lang]}</div>', unsafe_allow_html=True)
+    if not kyc_r["missing"]:
+        st.success(UI["kyc_all_ok"][lang], icon=":material/check:")
+    else:
+        secs, items_ = UI["kyc_sections"][lang], UI["kyc_items"][lang]
+        colon = " :" if lang == "fr" else ":"
+        st.markdown("\n".join(f'- **{secs[s_]}**{colon} {items_[k_]}' + (f" ({w_})" if w_ else "")
+                               for s_, k_, w_ in kyc_r["missing"]))
+    yn = UI["kyc_yn"][lang]
+    fmt = country_fmt(lang)
+    # Block 1: one form per person
+    for i, pd_ in enumerate(base["profile"]["people"]):
+        kd = pd_.get("kyc") or {}
+        with st.expander(UI["kyc_b_person"][lang].format(n=pd_["name"]), icon=":material/badge:"):
+            with st.form(f"{cid}_kyc_p{i}", border=False):
+                c1, c2, c3 = st.columns(3)
+                job = c1.text_input(UI["kyc_job"][lang], kd.get("profession") or "")
+                id_opts = UI["kyc_id_opts"][lang]
+                id_doc = c2.selectbox(UI["kyc_id"][lang], [None] + list(id_opts),
+                                      [None, *id_opts].index(kd.get("id_doc")),
+                                      format_func=lambda k: yn[None] if k is None else id_opts[k])
+                from datetime import date as _dd
+                exp = c3.date_input(UI["kyc_expiry"][lang], _dd.fromisoformat(kd["id_expiry"]) if kd.get("id_expiry") else None,
+                                    min_value=_dd(2000, 1, 1), max_value=_dd(2045, 12, 31), format="DD/MM/YYYY")
+                addr = st.checkbox(UI["kyc_address"][lang], kd.get("address_proof", False))
+                c1, c2 = st.columns(2)
+                res_ch = COUNTRY_CHOICES + [x for x in kd.get("tax_residence", []) if x not in COUNTRY_CHOICES]
+                taxres = c1.multiselect(UI["kyc_taxres"][lang], res_ch, kd.get("tax_residence", []), format_func=fmt)
+                tin = c2.text_input(UI["kyc_tin"][lang], kd.get("tin") or "", help=UI["kyc_tin_help"][lang])
+                c1, c2 = st.columns(2)
+                us = c1.radio(UI["kyc_us"][lang], [None, True, False], [None, True, False].index(kd.get("us_person")),
+                              format_func=lambda v: yn[v], horizontal=True)
+                pep_opts = UI["kyc_pep_opts"][lang]
+                pep = c2.selectbox(UI["kyc_pep"][lang], list(pep_opts), list(pep_opts).index(kd.get("pep")),
+                                   format_func=lambda k: pep_opts[k], help=UI["kyc_pep_help"][lang])
+                sanc = st.checkbox(UI["kyc_sanctions"][lang], kd.get("sanctions_checked", False))
+                if st.form_submit_button(UI["save"][lang], type="primary"):
+                    ppl = [dict(x) for x in base["profile"]["people"]]
+                    ppl[i]["kyc"] = {"profession": job or None, "id_doc": id_doc, "id_expiry": exp.isoformat() if exp else None,
+                                     "address_proof": addr, "tax_residence": taxres, "tin": tin or None, "us_person": us,
+                                     "pep": pep, "sanctions_checked": sanc}
+                    save_many({"people": ppl}, "kyc")
+    # Block 2: origin of the money
+    ob = base["profile"].get("onboarding") or {}
+    with st.expander(UI["kyc_b_origin"][lang], icon=":material/account_balance:"):
+        with st.form(f"{cid}_kyc_origin", border=False):
+            po, wo, do = UI["kyc_purpose_opts"][lang], UI["kyc_wealth_opts"][lang], UI["kyc_docs_opts"][lang]
+            c1, c2 = st.columns(2)
+            purpose = c1.multiselect(UI["kyc_purpose"][lang], list(po), ob.get("purpose", []), format_func=lambda k: po[k])
+            worigin = c2.multiselect(UI["kyc_wealth"][lang], list(wo), ob.get("wealth_origin", []), format_func=lambda k: wo[k])
+            c1, c2 = st.columns([2, 1])
+            forigin = c1.text_input(UI["kyc_funds"][lang], ob.get("funds_origin") or "")
+            famount = c2.number_input(UI["kyc_funds_amount"][lang], 0, 100_000_000, int(ob.get("funds_amount") or 0), step=1000)
+            fproof = st.checkbox(UI["kyc_funds_proof"][lang], ob.get("funds_proof", False))
+            docs = st.multiselect(UI["kyc_docs"][lang], list(do), ob.get("documents") or ["avis", "statement"],
+                                  format_func=lambda k: do[k])
+            if st.form_submit_button(UI["save"][lang], type="primary"):
+                from datetime import date as _dd
+                save_many({"onboarding": {"purpose": purpose, "wealth_origin": worigin, "funds_origin": forigin or None,
+                                          "funds_amount": famount or None, "funds_proof": fproof, "documents": docs,
+                                          "date": _dd.today().isoformat()}}, "kyc")
+    # Block 3: family and heirs (used by the inheritance map)
+    bp_ = base["profile"]
+    with st.expander(UI["kyc_b_family"][lang], icon=":material/family_restroom:"):
+        with st.form(f"{cid}_kyc_family", border=False):
+            c1, c2, c3 = st.columns(3)
+            other_u = c1.number_input(UI["kyc_other_union"][lang], 0, max(children, 0), min(bp_.get("children_other_union", 0), children))
+            par_opts = [None, 0, 1, 2]
+            parents = c2.selectbox(UI["kyc_parents"][lang], par_opts, par_opts.index(bp_.get("parents_alive")),
+                                   format_func=lambda v: UI["kyc_unknown"][lang] if v is None else str(v))
+            sib_opts = [None] + list(range(0, 11))
+            sibs = c3.selectbox(UI["kyc_siblings"][lang], sib_opts, sib_opts.index(bp_.get("siblings")),
+                                format_func=lambda v: UI["kyc_unknown"][lang] if v is None else str(v))
+            c1, c2 = st.columns(2)
+            disabled = c1.checkbox(UI["kyc_disabled"][lang], bp_.get("disabled_child", False))
+            dv = c2.checkbox(UI["kyc_dv"][lang], bp_.get("dernier_vivant", False), disabled=profile.union != "marriage")
+            st.markdown(f"**{UI['kyc_gifts'][lang]}**")
+            gc = UI["kyc_gift_cols"][lang]
+            gto = UI["kyc_gift_to"][lang]
+            giver_opts = ["Joint"] + [p.name for p in people]
+            gdf = pd.DataFrame([{gc[0]: g["year"], gc[1]: gto[g["to"]], gc[2]: g["amount"],
+                                 gc[3]: g.get("giver", "Joint") if g.get("giver", "Joint") in giver_opts else "Joint"}
+                                for g in bp_.get("gifts", [])], columns=gc)
+            gedit = st.data_editor(gdf, num_rows="dynamic", hide_index=True, width="stretch", column_config={
+                gc[0]: st.column_config.NumberColumn(min_value=1990, max_value=2030, format="%d", required=True),
+                gc[1]: st.column_config.SelectboxColumn(options=list(gto.values()), required=True),
+                gc[2]: st.column_config.NumberColumn(min_value=0, format="%d €", required=True),
+                gc[3]: st.column_config.SelectboxColumn(options=giver_opts, required=True)})
+            if st.form_submit_button(UI["save"][lang], type="primary"):
+                back = {v: k for k, v in gto.items()}
+                gifts = [{"year": int(r[gc[0]]), "to": back.get(r[gc[1]], "each_child"), "amount": float(r[gc[2]]),
+                          "giver": r[gc[3]] or "Joint"} for _, r in gedit.dropna(subset=[gc[0], gc[2]]).iterrows()]
+                save_many({"children_other_union": int(other_u), "parents_alive": parents, "siblings": sibs,
+                           "disabled_child": disabled, "dernier_vivant": bool(dv) and profile.union == "marriage",
+                           "gifts": gifts}, "kyc")
+    st.caption(UI["kyc_rules"][lang])
+
+# ---- INVESTOR PROFILE (MiFID II): full questionnaire, ESMA guidelines ---------
 with T_PRO:
     st.caption(UI["pro_intro"][lang])
-    p1, _, p2 = st.columns([11, 1, 10])
+    p1, _, p2 = st.columns([13, 1, 9])
     with p1:
         with st.container(border=True):
             st.markdown(f"**{UI['pro_form'][lang]}**")
             with st.form(f"{cid}_risk_form", border=False):
                 old = profile.risk.model_dump() if profile.risk else {}
-                answers = {}
-                for k, q in suit.QUESTIONS.items():
+                blocks = UI["pro_blocks"][lang]
+                bhelp = UI["pro_block_help"][lang]
+                ans = {}
+
+                def radio(k):
+                    q = suit.QUESTIONS[k]
                     opts = q["a"][lang]
-                    answers[k] = st.radio(q["q"][lang], range(len(opts)), index=old.get(k, 0),
-                                          format_func=lambda i, o=opts: o[i], key=f"{cid}_q_{k}_{lang}")
+                    ans[k] = st.radio(q["q"][lang], range(len(opts)), index=min(old.get(k, 0), len(opts) - 1),
+                                      format_func=lambda i, o=opts: o[i], key=f"{cid}_q_{k}_{lang}")
+
+                st.markdown(f'<div class="section">{blocks["A"]}</div>', unsafe_allow_html=True)
+                radio("education")
+                ans["finance_job"] = st.checkbox(UI["pro_finance_job"][lang], old.get("finance_job", False),
+                                                 key=f"{cid}_q_fj")
+                st.markdown(f'<div class="section">{blocks["B"]}</div>', unsafe_allow_html=True)
+                st.caption(bhelp["B"])
+                pc = UI["pro_cols"][lang]
+                prev = {x["family"]: x for x in old.get("products", [])}
+                if old and not prev:          # old short questionnaire: start the table from its two answers
+                    for k_, _, lv_ in suit.FAMILIES:
+                        if lv_ <= old.get("knowledge", 0):
+                            yrs_ = old.get("experience", 0) if lv_ >= 2 else 0
+                            prev[k_] = {"knows": True, "invested": yrs_ > 0, "years": yrs_, "trades": 0}
+                yrs, trd = suit.YEARS[lang], suit.TRADES[lang]
+                pdf_ = pd.DataFrame([{pc[0]: lbl[lang], pc[1]: prev.get(k, {}).get("knows", False),
+                                      pc[2]: yrs[prev.get(k, {}).get("years", 0) if prev.get(k, {}).get("invested") else 0],
+                                      pc[3]: trd[prev.get(k, {}).get("trades", 0)]}
+                                     for k, lbl, _ in suit.FAMILIES])
+                pedit = st.data_editor(pdf_, hide_index=True, width="stretch", key=f"{cid}_q_products_{lang}",
+                                       disabled=[pc[0]], column_config={
+                                           pc[0]: st.column_config.TextColumn(width="medium"),
+                                           pc[1]: st.column_config.CheckboxColumn(width="small"),
+                                           pc[2]: st.column_config.SelectboxColumn(options=yrs, required=True, width="small",
+                                                                                   help=UI["pro_cols_help"][lang][0]),
+                                           pc[3]: st.column_config.SelectboxColumn(options=trd, required=True, width="small",
+                                                                                   help=UI["pro_cols_help"][lang][1])})
+                st.markdown(f'<div class="section">{blocks["C"]}</div>', unsafe_allow_html=True)
+                st.caption(bhelp["C"])
+                qo = UI["pro_quiz_opts"][lang]
+                quiz_old = old.get("quiz", [])
+                quiz = []
+                for qi, (qq, _) in enumerate(suit.QUIZ):
+                    prev_a = quiz_old[qi] if qi < len(quiz_old) else None
+                    a = st.radio(f"{qi + 1}. {qq[lang]}", [True, False, None], [True, False, None].index(prev_a),
+                                 format_func=lambda v: qo[0] if v is True else qo[1] if v is False else qo[2],
+                                 horizontal=True, key=f"{cid}_quiz{qi}_{lang}")
+                    quiz.append(a)
+                st.markdown(f'<div class="section">{blocks["D"]}</div>', unsafe_allow_html=True)
+                st.caption(bhelp["D"])
+                gcl = UI["pro_goal_cols"][lang]
+                gl = {k: v[lang] for k, v in suit.GOALS.items()}
+                gdf_ = pd.DataFrame([{gcl[0]: gl.get(g["kind"], g["kind"]), gcl[1]: g["horizon"], gcl[2]: g.get("amount")}
+                                     for g in old.get("goals", [])], columns=gcl)
+                gdf_[gcl[2]] = pd.to_numeric(gdf_[gcl[2]], errors="coerce")
+                gedit_ = st.data_editor(gdf_, num_rows="dynamic", hide_index=True, width="stretch",
+                                        key=f"{cid}_q_goals_{lang}", column_config={
+                                            gcl[0]: st.column_config.SelectboxColumn(options=list(gl.values()), required=True),
+                                            gcl[1]: st.column_config.NumberColumn(min_value=0, max_value=60, format="%d", required=True),
+                                            gcl[2]: st.column_config.NumberColumn(min_value=0, format="%d €")})
+                radio("liquidity")
+                st.markdown(f'<div class="section">{blocks["E"]}</div>', unsafe_allow_html=True)
+                for k in ("horizon", "reaction", "choice", "loss", "objective"):
+                    radio(k)
+                st.markdown(f'<div class="section">{blocks["F"]}</div>', unsafe_allow_html=True)
+                st.caption(bhelp["F"])
+                radio("esg")
+                c1, c2 = st.columns(2)
+                for col, k in ((c1, "esg_taxonomy"), (c2, "esg_sfdr")):
+                    q = suit.QUESTIONS[k]
+                    ans[k] = col.selectbox(q["q"][lang], range(len(q["a"][lang])), old.get(k, 0),
+                                           format_func=lambda i, o=q["a"][lang]: o[i], key=f"{cid}_q_{k}_{lang}")
+                pai = {k: v[lang] for k, v in suit.PAI.items()}
+                ans["esg_pai"] = st.multiselect(UI["pro_pai"][lang], list(pai), old.get("esg_pai", []),
+                                                format_func=lambda k: pai[k], key=f"{cid}_q_pai_{lang}")
                 if st.form_submit_button(UI["pro_save"][lang], type="primary"):
                     from datetime import date as _d
-                    save_profile("risk", {**answers, "date": _d.today().isoformat()}, "profile")
+                    yi, ti = {v: n for n, v in enumerate(yrs)}, {v: n for n, v in enumerate(trd)}
+                    prods = [{"family": k, "knows": bool(r[pc[1]]) or yi.get(r[pc[2]], 0) > 0,
+                              "invested": yi.get(r[pc[2]], 0) > 0, "years": yi.get(r[pc[2]], 0), "trades": ti.get(r[pc[3]], 0)}
+                             for (k, _, _), (_, r) in zip(suit.FAMILIES, pedit.iterrows())]
+                    gback = {v: k for k, v in gl.items()}
+                    goals = [{"kind": gback.get(r[gcl[0]], "growth"), "horizon": int(r[gcl[1]]),
+                              "amount": None if pd.isna(r[gcl[2]]) else float(r[gcl[2]])}
+                             for _, r in gedit_.dropna(subset=[gcl[0], gcl[1]]).iterrows()]
+                    save_profile("risk", {**ans, "products": prods, "quiz": quiz, "goals": goals,
+                                          "date": _d.today().isoformat()}, "profile")
+        st.caption(UI["pro_method"][lang])
     with p2:
         if not risk_p:
             st.info(UI["pro_none"][lang])
@@ -1707,6 +1923,20 @@ with T_PRO:
             if risk_p["limited_by"]:
                 st.caption(UI["pro_limited"][lang].format(b=suit.PROFILES[risk_p["base"]][lang],
                                                           w=", ".join(UI["pro_caps"][lang][k] for k in risk_p["limited_by"])))
+            kn = risk_p["knowledge"]
+            test = (UI["pro_test"][lang].format(r=kn["right"], n=kn["n"]) if kn.get("n") else UI["pro_test_none"][lang])
+            kpi_cards([(UI["pro_know"][lang], UI["pro_know_lv"][lang][kn["k"]], test, kn.get("test_ok") is False),
+                       (UI["pro_form"][lang], UI["pro_answers"][lang].format(n=suit.answered(profile.risk)),
+                        UI["pro_date"][lang].format(d=date_txt(profile.risk.date, lang)) if profile.risk.date else "",
+                        not profile.risk.products)], cols=2)
+            if not profile.risk.products:
+                st.info(UI["pro_old"][lang], icon=":material/info:")
+            st.markdown(f'<div class="section">{UI["pro_contra_t"][lang]}</div>', unsafe_allow_html=True)
+            if risk_p["contradictions"]:
+                st.warning("\n".join(f"- {UI['pro_contra'][lang][x]}" for x in risk_p["contradictions"]),
+                           icon=":material/help:")
+            else:
+                st.caption(UI["pro_contra_none"][lang])
             st.markdown(f'<div class="section">{UI["ade_t"][lang]}</div>', unsafe_allow_html=True)
             dec = "," if lang != "en" else "."
             kpi_cards([(UI["ade_avg"][lang], f'{ade["avg"]:.1f}'.replace(".", dec), UI["ade_avg_sub"][lang], False),
@@ -1717,7 +1947,7 @@ with T_PRO:
             from engine.report_suitability import suitability_pdf
             st.download_button(UI["rep_btn"][lang], suitability_pdf(
                 {"title": title, "client_no": str(no_of(cid)), "lang": lang, "people": [p.name for p in people],
-                 "answers": profile.risk.model_dump(), "profile": risk_p, "adequacy": ade, "net": nw["net"],
+                 "answers": profile.risk.model_dump(), "profile": risk_p, "contradictions": [UI["pro_contra"][lang][x] for x in risk_p["contradictions"]], "adequacy": ade, "net": nw["net"],
                  "financial": statement.grand_total, "income": bud["income"] if bud else None,
                  "flags": [(f.title, f.talking_point) for f in flags[:4]], "fees": fee_r}),
                 f"rapport_adequation_{cid}.pdf", "application/pdf", icon=":material/download:", width="stretch")
@@ -1789,33 +2019,59 @@ with T_ESTATE:
     who = e1.radio(UI["est_who"][lang], range(len(people)), format_func=lambda i: people[i].name, horizontal=True,
                    key=f"{cid}_est_who")
     option = "quarter"
-    if profile.union == "marriage" and children and len(people) > 1:
+    _opts = est.options_for(client)
+    if _opts:
         o = UI["est_opts"][lang]
-        option = e2.radio(UI["est_option"][lang], list(o), format_func=lambda k: o[k], horizontal=True,
-                          key=f"{cid}_est_opt{lang}", help=UI["est_opt_help"][lang])
+        option = e2.radio(UI["est_option"][lang], _opts, format_func=lambda k: o[k], horizontal=len(_opts) < 3,
+                          key=f"{cid}_est_opt{lang}{len(_opts)}", help=UI["est_opt_help"][lang])
     es = est.simulate(client, who, option)
+    fam_txt = [UI["union_opts"][lang].get(profile.union or "single", "")]
+    if children:
+        fam_txt.append(f'{children} {UI["children"][lang] if lang == "de" else UI["children"][lang].lower()}')
+    if profile.parents_alive is not None:
+        fam_txt.append(UI["map_parents"][lang].format(n=profile.parents_alive).lower() if lang != "de"
+                       else UI["map_parents"][lang].format(n=profile.parents_alive))
+    if profile.siblings is not None:
+        fam_txt.append(UI["map_siblings"][lang].format(n=profile.siblings).lower() if lang != "de"
+                       else UI["map_siblings"][lang].format(n=profile.siblings))
+    st.caption(UI["est_family_line"][lang].format(f=", ".join(fam_txt)))
     if es["partner_unprotected"]:
         st.warning(UI["est_unprotected"][lang], icon=":material/warning:")
     if not es["covered"]:
-        st.info(UI["est_not_covered"][lang])
+        st.info(UI["est_nobody" if es.get("nobody") else "est_not_covered"][lang])
     else:
         kpi_cards([(UI["est_estate"][lang], money(es["estate"], lang), UI["est_estate_sub"][lang], False),
                    (UI["est_av"][lang], money(es["av"], lang), UI["est_av_sub"][lang], False),
                    (UI["est_tax"][lang], money(es["total_tax"], lang),
                     UI["est_tax_sub"][lang].format(r=pct(es["tax_rate"], lang)), False)], cols=3)
         roles = UI["est_roles"][lang]
+
+        def heir_name(h):
+            if h["role"] == "child":
+                return UI["est_child"][lang].format(n=h["who"])
+            if h["role"] == "parent":
+                return UI["est_parent"][lang].format(n=h["who"])
+            if h["role"] == "sibling":
+                return UI["est_sibling"][lang].format(n=h["who"])
+            if h["role"] == "other_family":
+                return UI["est_other"][lang]
+            return f'{h["who"]} ({roles.get(h["role"], "")})'
         st.dataframe(pd.DataFrame([{
-            UI["c_heir"][lang]: (UI["est_child"][lang].format(n=h["who"]) if h["role"] == "child"
-                                 else f'{h["who"]} ({roles.get(h["role"], "")})'),
+            UI["c_heir"][lang]: heir_name(h),
             UI["c_from_estate"][lang]: money(h["estate"], lang), UI["c_from_av"][lang]: money(h["av"], lang),
-            UI["c_tax"][lang]: money(h["tax"], lang)} for h in es["heirs"]]), hide_index=True, width="stretch",
+            UI["c_tax"][lang]: "-" if h["tax"] is None else money(h["tax"], lang)} for h in es["heirs"]]),
+            hide_index=True, width="stretch",
             column_config={k: st.column_config.TextColumn(alignment="right")
                            for k in (UI["c_from_estate"][lang], UI["c_from_av"][lang], UI["c_tax"][lang])})
-        res = N("reserve_children").get(min(children, 3), 0) if children else 0
-        st.caption(UI["est_note"][lang].format(r=pct(res, lang)) + (" " + UI["est_av_note"][lang] if es["av"] else ""))
+        notes = UI["est_notes"][lang]
+        for n_ in es["notes"]:
+            st.markdown(f"- {notes[n_].format(h=money(es.get('home_cut', 0), lang), p=money(es.get('prior', 0), lang))}")
+        if children:
+            res = N("reserve_children").get(min(children, 3), 0)
+            st.caption(UI["est_note"][lang].format(r=pct(res, lang)) + (" " + UI["est_av_note"][lang] if es["av"] else ""))
     st.markdown(f'<div class="section">{UI["est_ideas_t"][lang]}</div>', unsafe_allow_html=True)
     ideas = UI["est_ideas"][lang]
-    keep = [profile.union == "marriage", True, bool(children), profile.union != "marriage"]
+    keep = [profile.union == "marriage" and not profile.dernier_vivant, True, bool(children), profile.union != "marriage"]
     st.markdown("\n".join(f"- {x}" for x, k in zip(ideas, keep) if k))
     st.caption(UI["news_rule"][lang])
 

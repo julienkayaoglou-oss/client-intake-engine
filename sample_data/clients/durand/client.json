@@ -9,7 +9,19 @@
           "FR"
         ],
         "country_of_residence": "FR",
-        "country_of_work": null
+        "country_of_work": null,
+        "kyc": {
+          "profession": "Retraité, ancien chirurgien",
+          "id_doc": "id_card",
+          "id_expiry": "2030-01-15",
+          "address_proof": true,
+          "tax_residence": [
+            "FR"
+          ],
+          "us_person": false,
+          "pep": "family",
+          "sanctions_checked": true
+        }
       },
       {
         "name": "Monique Durand",
@@ -19,7 +31,19 @@
           "BE"
         ],
         "country_of_residence": "FR",
-        "country_of_work": null
+        "country_of_work": null,
+        "kyc": {
+          "profession": "Retraitée, ancienne pharmacienne",
+          "id_doc": "passport",
+          "id_expiry": "2028-06-30",
+          "address_proof": true,
+          "tax_residence": [
+            "FR"
+          ],
+          "us_person": false,
+          "pep": "family",
+          "sanctions_checked": true
+        }
       }
     ],
     "children": 3,
@@ -54,13 +78,95 @@
       "spending_month": 7800
     },
     "risk": {
+      "education": 1,
+      "products": [
+        {
+          "family": "savings",
+          "knows": true,
+          "invested": true,
+          "years": 3,
+          "trades": 0
+        },
+        {
+          "family": "fonds_euros",
+          "knows": true,
+          "invested": true,
+          "years": 3,
+          "trades": 0
+        },
+        {
+          "family": "bonds",
+          "knows": true,
+          "invested": true,
+          "years": 3,
+          "trades": 0
+        },
+        {
+          "family": "shares",
+          "knows": true,
+          "invested": true,
+          "years": 3,
+          "trades": 1
+        },
+        {
+          "family": "funds",
+          "knows": true,
+          "invested": true,
+          "years": 3,
+          "trades": 0
+        }
+      ],
+      "quiz": [
+        true,
+        false,
+        true,
+        true,
+        false,
+        false
+      ],
+      "goals": [
+        {
+          "kind": "income",
+          "horizon": 5,
+          "amount": 300000
+        },
+        {
+          "kind": "transmit",
+          "horizon": 15,
+          "amount": 600000
+        }
+      ],
+      "liquidity": 1,
       "horizon": 1,
-      "knowledge": 2,
-      "experience": 3,
       "reaction": 1,
+      "choice": 1,
       "loss": 1,
       "objective": 1,
       "esg": 0,
+      "date": "2026-11-30"
+    },
+    "dernier_vivant": true,
+    "gifts": [
+      {
+        "year": 2018,
+        "to": "each_child",
+        "amount": 50000,
+        "giver": "Joint"
+      }
+    ],
+    "onboarding": {
+      "purpose": [
+        "income",
+        "transmit"
+      ],
+      "wealth_origin": [
+        "salary",
+        "business",
+        "inheritance"
+      ],
+      "funds_origin": "Vente d'actions LVMH en 2025",
+      "funds_amount": 400000,
+      "funds_proof": true,
       "date": "2026-11-30"
     },
     "retirement_age": 62,

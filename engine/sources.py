@@ -425,6 +425,129 @@ SOURCES: dict[str, Number] = {
         url="https://www.notaires.fr/fr/donation-succession/succession/succession-ordres-des-heritiers-et-bareme-des-droits-de-succession",
         checked=CHECKED,
     ),
+    # ---------------- Inheritance: no children, blended family, past gifts ----------------
+    "siblings_rate": Number(
+        value=(15_932, [(0, 0.35), (24_430, 0.45)]),
+        kind="law",
+        meaning="Brothers and sisters: allowance 15,932 €, then 35% up to 24,430 € and 45% above. "
+                "Fully exempt if single (or widowed, divorced), over 50 or disabled, and living with the deceased "
+                "for the last 5 years (CGI art. 796-0 ter).",
+        source="CGI art. 777, 779 IV and 796-0 ter (notaires.fr, updated 28 Aug 2025)",
+        url="https://www.notaires.fr/fr/donation-succession/succession/succession-ordres-des-heritiers-et-bareme-des-droits-de-succession",
+        checked=CHECKED,
+    ),
+    "disabled_allowance": Number(
+        value=159_325,
+        kind="law",
+        meaning="Extra allowance for an heir with a disability, added to the family allowance",
+        source="CGI art. 779 II (notaires.fr, updated 28 Aug 2025)",
+        url="https://www.notaires.fr/fr/donation-succession/succession/succession-ordres-des-heritiers-et-bareme-des-droits-de-succession",
+        checked=CHECKED,
+    ),
+    "no_children_shares": Number(
+        value={"spouse_2parents": (0.5, 0.25), "spouse_1parent": (0.75, 0.25), "both_parents_siblings": 0.25},
+        kind="law",
+        meaning="No children, no will. Married: the spouse takes 1/2 if both parents live (each parent 1/4), "
+                "3/4 if one parent lives, everything if none. Not married: each living parent takes 1/4, "
+                "brothers and sisters share the rest.",
+        source="Code civil art. 757-1, 757-2 and 738 (e-Justice portal of the EU, France page)",
+        url="https://e-justice.europa.eu/pdf-export/2368_fr",
+        checked=CHECKED,
+    ),
+    "blended_family_spouse": Number(
+        value=0.25,
+        kind="law",
+        meaning="When at least one child is not a child of both spouses, the spouse without a will gets 1/4 in full "
+                "ownership only (no usufruct choice).",
+        source="Code civil art. 757",
+        url="https://hayot-expertise.fr/blog/donation-au-dernier-vivant",
+        checked=CHECKED,
+    ),
+    "dernier_vivant_free": Number(
+        value={1: 1 / 2, 2: 1 / 3, 3: 1 / 4},
+        kind="law",
+        meaning="Donation au dernier vivant: the spouse chooses (a) the free part in full ownership "
+                "(1/2 with 1 child, 1/3 with 2, 1/4 with 3 or more), (b) 1/4 full ownership + 3/4 usufruct, "
+                "or (c) usufruct of everything.",
+        source="Code civil art. 1094-1",
+        url="https://hayot-expertise.fr/blog/donation-au-dernier-vivant",
+        checked=CHECKED,
+    ),
+    "main_home_succession_allowance": Number(
+        value=0.20,
+        kind="law",
+        meaning="At death, the main home is valued 20% lower for the tax if the spouse, PACS partner or a minor "
+                "child still lives in it.",
+        source="CGI art. 764 bis (BOFiP BOI-ENR-DMTG-10-40-10-20)",
+        url="https://bofip.impots.gouv.fr/bofip/1774-PGP.html",
+        checked=CHECKED,
+    ),
+    "gift_recall_years": Number(
+        value=15,
+        kind="law",
+        meaning="Gifts made less than 15 years ago use the same allowance: they are added back at death "
+                "(rappel fiscal).",
+        source="CGI art. 784 (BOFiP BOI-ENR-DMTG-10-50-50)",
+        url="https://bofip.impots.gouv.fr/doctrine/pgp/1767-PGP",
+        checked=CHECKED,
+    ),
+    # ---------------- Know your client (KYC) and anti money laundering ----------------
+    "kyc_identity": Number(
+        value="CMF L561-5, R561-5",
+        kind="law",
+        meaning="Before opening the relationship the bank identifies the client and checks a valid official "
+                "document with a photo. An expired document is not accepted.",
+        source="Code monétaire et financier L561-5, R561-5 and R561-5-1; ACPR guidelines on identification (2022)",
+        url="https://cclrf.banque-france.fr/sites/default/files/media/2022/05/11/20220404_lignes_directrices_revisees_relatives_identification_verification_connaissance.pdf",
+        checked=CHECKED,
+    ),
+    "kyc_relationship": Number(
+        value="CMF L561-5-1",
+        kind="law",
+        meaning="The bank must know the purpose and nature of the relationship and keep the client file up to date.",
+        source="Code monétaire et financier L561-5-1; ACPR guidelines (2022)",
+        url="https://cclrf.banque-france.fr/sites/default/files/media/2022/05/11/20220404_lignes_directrices_revisees_relatives_identification_verification_connaissance.pdf",
+        checked=CHECKED,
+    ),
+    "pep_rule": Number(
+        value=12,
+        kind="law",
+        meaning="A politically exposed person (PEP) holds, or left less than 12 months ago, an important public "
+                "function. Their spouse, children and parents, and close business associates, count too. The bank "
+                "must apply stronger checks and find out the origin of the wealth and of the funds.",
+        source="Code monétaire et financier L561-10 and R561-18; ACPR guidelines on PEPs (July 2024)",
+        url="https://acpr.banque-france.fr/sites/default/files/medias/documents/20240705_personnes_politiquement_exposees_hr.pdf",
+        checked=CHECKED,
+    ),
+    "crs_self_cert": Number(
+        value=1_500,
+        kind="law",
+        meaning="The bank must collect each client's countries of tax residence and their tax number abroad "
+                "(self-certification). A client who does not answer within 30 days can get a 1,500 € fine.",
+        source="CGI art. 1649 AC and 1740 C (impots.gouv.fr)",
+        url="https://www.impots.gouv.fr/particulier/questions/pourquoi-ma-banque-me-demande-de-lui-fournir-les-informations-concernant-ma",
+        checked=CHECKED,
+    ),
+    "kyc_review_months": Number(
+        value=24,
+        kind="policy",
+        meaning="We ask to update the investor questionnaire every 2 years at least (sooner if life changes).",
+        source="Our choice. ESMA asks to keep the information up to date (guideline 6).",
+        url="https://www.esma.europa.eu/node/101543",
+        checked=CHECKED,
+    ),
+    "mifid_method": Number(
+        value="ESMA guidelines 1 to 8",
+        kind="law",
+        meaning="The questionnaire follows the ESMA list: who the client is (education, job), knowledge and "
+                "experience per product family, a short test so we do not rely only on what the client says, "
+                "goals with their horizon, money needed soon, risk tolerance, loss the client can bear, and "
+                "sustainability preferences (share in green and sustainable investments, impacts to avoid). "
+                "Answers are checked for contradictions.",
+        source="ESMA35-43-3172, guidelines 1 to 8 (paragraphs 22-27, 30, 36-37, 42-49, 80)",
+        url="https://prod.finanssivalvonta.fi/globalassets/en/publications/supervision-releases/2023/esma35-43-3172_guidelines_on_certain_aspects_of_the_mifid_ii_suitability_requirements.pdf",
+        checked=CHECKED,
+    ),
     # ---------------- Fees ----------------
     "fee_av_uc": Number(
         value=0.0088,

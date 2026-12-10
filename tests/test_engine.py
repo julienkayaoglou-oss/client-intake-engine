@@ -43,7 +43,7 @@ def test_sample_checks_all_pass():
 
 
 def test_sample_flags():
-    assert flag_ids(client()) == {"per", "wrappers", "concentration", "cash", "open_pea", "international"}
+    assert flag_ids(client()) == {"per", "wrappers", "concentration", "cash", "open_pea", "international", "kyc"}
 
 
 def test_marginal_rate():
@@ -84,13 +84,13 @@ def test_unknown_country_is_marked_for_manual_check():
 
 def test_durand_flags():
     c = ClientFile(**load("durand"))
-    assert flag_ids(c) == {"high_income", "concentration", "international", "wrappers", "assurance_vie_70",
+    assert flag_ids(c) == {"high_income", "concentration", "international", "wrappers", "assurance_vie_70", "pep",
                            "ifi", "suitability"}
     assert "per" not in flag_ids(c)  # both are 70+, PER payments no longer deductible
 
 
 def test_martin_flags():
-    assert flag_ids(ClientFile(**load("martin"))) == {"per", "international", "cash", "open_pea"}
+    assert flag_ids(ClientFile(**load("martin"))) == {"per", "international", "cash", "open_pea", "kyc"}
 
 
 def test_all_samples_pass_checks():
@@ -228,6 +228,7 @@ def test_inheritance_children_and_assurance_vie():
     assert av_tax_990i(152_500) == 0 and round(av_tax_990i(252_500)) == 20_000
     assert usufruct_share(70) == 0.4 and usufruct_share(71) == 0.3
     c = ClientFile(**load("durand"))
+    c.profile.dernier_vivant = False         # legal choice only
     r = simulate(c, 0, "quarter")
     spouse, kids = r["heirs"][0], r["heirs"][1:]
     assert spouse["tax"] == 0 and len(kids) == 3
@@ -265,3 +266,84 @@ def test_followup_dates_and_calendar():
     texts = " ".join(i["text"] for i in items)
     assert "PER" in texts and any(i["kind"] == "task" for i in items)
     assert to_ics(items, "Mercier").count(b"BEGIN:VEVENT") == len(items)
+
+
+def test_kyc_file_complete_and_pep():
+    from engine.kyc import check
+    m = check(ClientFile(**load("mercier")))
+    assert m["missing"] == [("origin", "proof", "")] and "Hélène Mercier" in m["us"]
+    d = check(ClientFile(**load("durand")))
+    assert d["score"] == 1.0 and d["enhanced"]
+    assert "pep" in flag_ids(ClientFile(**load("durand")))
+
+
+def test_kyc_expired_id_is_high_priority():
+    c = ClientFile(**load("mercier"))
+    c.profile.people[0].kyc.id_expiry = "2020-01-01"
+    f = [f for f in run_rules(c) if f.rule_id == "kyc"][0]
+    assert f.priority == "high"
+
+
+def test_full_questionnaire_test_overrides_self_assessment():
+    from engine.schema import ProductKnow, RiskAnswers
+    from engine.suitability import profile
+    r = RiskAnswers(products=[ProductKnow(family="structured", knows=True), ProductKnow(family="shares", knows=True,
+                    invested=True, years=1)], quiz=[False, True, False, False, True, False],
+                    horizon=3, reaction=3, choice=3, loss=3, objective=3)
+    p = profile(r)
+    assert p["knowledge"]["k"] == 1                 # says "complex products", fails the test
+    assert "know_test" in p["contradictions"]
+    assert p["level"] == 3 and p["limited_by"] == ["knowledge"]
+    assert profile(r, cushion_ok=False)["level"] == 3
+
+
+def test_inheritance_no_children_parents_and_siblings():
+    from engine.estate import simulate
+    s = simulate(ClientFile(**load("martin")))
+    roles = [h["role"] for h in s["heirs"]]
+    assert roles == ["parent", "parent", "sibling"]
+    assert [round(h["estate"] / s["estate"], 2) for h in s["heirs"]] == [0.25, 0.25, 0.5]
+    assert s["heirs"][2]["tax"] == round((s["estate"] / 2 - 15_932) * 0.35)
+
+
+def test_inheritance_married_no_children_with_parents():
+    from engine.estate import simulate
+    c = ClientFile(**load("mercier"))
+    c.profile.children = 0
+    c.profile.parents_alive = 1
+    s = simulate(c)
+    assert [h["role"] for h in s["heirs"]] == ["marriage", "parent"]
+    assert round(s["heirs"][0]["estate"] / s["estate"], 2) == 0.75
+
+
+def test_inheritance_blended_family_and_dernier_vivant():
+    from engine.estate import options_for, simulate
+    c = ClientFile(**load("mercier"))
+    c.profile.children_other_union = 1
+    assert options_for(c) == []                       # only 1/4, no usufruct choice
+    assert simulate(c, 0, "usufruct")["heirs"][0]["estate"] == simulate(c, 0)["estate"] * 0.25
+    c.profile.dernier_vivant = True
+    assert options_for(c) == ["dv_free", "dv_mix", "dv_usufruct"]
+    assert simulate(c, 0, "dv_free")["heirs"][0]["estate"] == simulate(c)["estate"] / 3   # 2 children -> 1/3
+
+
+def test_inheritance_past_gifts_and_main_home():
+    from engine.estate import ligne_directe_tax, simulate
+    assert ligne_directe_tax(100_000, prior=100_000) > ligne_directe_tax(100_000)    # allowance already used
+    d = simulate(ClientFile(**load("durand")), 0, "dv_usufruct")
+    assert "recall" in d["notes"] and "home_cut" in d["notes"]
+    assert d["home_cut"] == 0.2 * 700_000
+
+
+def test_personal_map_and_texts():
+    from engine.ui_text import UI
+    from engine.worldmap import dot
+    for lang in ("en", "fr", "de"):
+        ui = {k: UI[k][lang] for k in UI if k.startswith("map_")}
+        ui.update(union_opts=UI["union_opts"][lang], regime_opts=UI["regime_opts"][lang])
+        for cid in ("mercier", "durand", "martin"):
+            g = dot(ClientFile(**load(cid)), lang, ui, UI["re_kinds"][lang], {})
+            assert g.startswith("digraph") and g.count("{") == g.count("}")
+        assert set(UI["est_notes"][lang]) == set(UI["est_notes"]["en"])
+        assert set(UI["pro_contra"][lang]) == set(UI["pro_contra"]["en"])
+        assert set(UI["kyc_items"][lang]) == set(UI["kyc_items"]["en"])

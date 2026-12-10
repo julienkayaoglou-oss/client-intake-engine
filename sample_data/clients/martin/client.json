@@ -9,11 +9,31 @@
           "FR"
         ],
         "country_of_residence": "FR",
-        "country_of_work": "CH"
+        "country_of_work": "CH",
+        "kyc": {
+          "profession": "Analyste financière à Genève",
+          "id_doc": "id_card",
+          "id_expiry": "2033-05-11",
+          "tax_residence": [
+            "FR"
+          ],
+          "us_person": false
+        }
       }
     ],
     "children": 0,
     "union": "single",
+    "parents_alive": 2,
+    "siblings": 1,
+    "onboarding": {
+      "purpose": [
+        "growth",
+        "home"
+      ],
+      "wealth_origin": [
+        "salary"
+      ]
+    },
     "budget": {
       "income_month": 6900,
       "spending_month": 3300

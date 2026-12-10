@@ -20,10 +20,17 @@ The AI is switched off on the public demo, so it costs nothing.
   what to discuss.
 - **Balance sheet tab:** bank accounts + real estate - loans = net wealth; real estate wealth tax (IFI) estimate;
   monthly budget, what can be saved, debt ratio (35% bank limit) and safety cushion.
-- **Investor profile tab (MiFID II):** 7-question questionnaire, profile from Prudent to Offensive (the most prudent
-  answer wins), risk of each line on the 1-7 scale, does the portfolio fit, and a draft suitability report (PDF).
-- **Inheritance tab:** if one person died today, who receives what (spouse options, children, assurance-vie by
-  beneficiary) and the tax; partner without protection is flagged.
+- **Know the client tab:**
+  - *Personal map:* the family, what each person owns alone or together, the loans, and who receives each assurance-vie.
+  - *KYC file:* identity, tax residence (CRS, FATCA), origin of the wealth and of the funds, politically exposed person,
+    sanctions check, family and heirs, with a "file complete" score and the list of what is missing (CMF L561-5 to L561-10).
+  - *Investor profile (MiFID II):* about 45 answers in 6 blocks that follow the ESMA 2022 guidelines (who the client is,
+    knowledge and experience per product family, a 6-question test, goals with horizons, risk, sustainability
+    preferences). Contradictions are listed. The most prudent answer wins. Risk of each line on the 1-7 scale, does the
+    portfolio fit, and a draft suitability report (PDF).
+- **Inheritance tab:** if one person died today, who receives what and the tax: spouse options (with or without a
+  donation au dernier vivant), blended family, universal community, no children (parents, brothers and sisters),
+  gifts of the last 15 years, 20% off the main home, assurance-vie by beneficiary; partner without protection is flagged.
 - **Fees, retirement, follow-up:** yearly fees and their cost over 10 years; retirement projection to age 95;
   reminders found in the documents (PEA 5 years, assurance-vie 8 years, age 70, 31 December) plus tasks, as a calendar file.
 - **Compare clients:** all clients side by side, sortable, with what each one owns.

@@ -1,16 +1,24 @@
 """
 INVESTOR PROFILE (MiFID II): know the client before advising.
 
-The law (MiFID II art. 25, ESMA guidelines 2022) asks the bank to collect:
-  - knowledge and experience      -> questions "knowledge" and "experience"
-  - money situation, loss it can bear -> question "loss"
-  - goals and risk tolerance      -> questions "horizon", "reaction", "objective"
-  - sustainability wishes         -> question "esg" (recorded, does not change the risk level)
+The questionnaire follows the ESMA guidelines on suitability (ESMA35-43-3172, 2022), block by block:
+  A. Who the client is: education, job in finance                  (guideline 2, para 24)
+  B. Knowledge and experience PER PRODUCT FAMILY: knows it, has
+     invested, for how long, how many operations per year            (guideline 3, para 36; guideline 4, para 46)
+  C. A short test of 6 true or false questions, so we do not rely
+     only on what the client says about themselves                   (guideline 4, paras 44-47)
+  D. Goals, each with its own horizon, and money needed soon         (guideline 3, paras 37 and 42)
+  E. Risk: horizon, reaction to a fall, a choice between 4
+     portfolios, loss the client can bear, main goal                 (guideline 4, para 48; guideline 8, para 80)
+  F. Sustainability preferences: minimum share in green
+     (Taxonomy) and sustainable (SFDR) investments, impacts to avoid  (guideline 2, paras 26-27)
+  G. Contradictions between answers are listed, to clear up with
+     the client before advising                                      (guideline 4, paras 45, 49, 51)
 
-How the profile is found (our method, kept simple and prudent):
-  1. Risk tolerance (reaction + objective) gives a first level, 1 (prudent) to 5 (offensive).
-  2. Three limits can only LOWER it: time horizon, loss the client can bear, knowledge and experience.
-     The most prudent answer wins. The app says which answer set the limit.
+How the profile is found (our method, prudent):
+  1. Risk tolerance (reaction + choice of portfolio + main goal) gives a first level, 1 (prudent) to 5 (offensive).
+  2. Limits can only LOWER it: horizon, loss the client can bear, knowledge and experience (checked by the test),
+     money needed soon, and the safety cushion (from the balance sheet). The most prudent answer wins.
   3. Each profile has a highest risk level allowed on the 1-7 scale (SRI) of the key information document.
 
 Then the adequacy check compares each investment's risk level with the profile.
@@ -18,55 +26,110 @@ Then the adequacy check compares each investment's risk level with the profile.
 from .schema import ClientFile, RiskAnswers
 from .sources import N
 
+
+def _t(en, fr, de):
+    return {"en": en, "fr": fr, "de": de}
+
+
+# Single choice questions. Each answer = index (0 = most prudent).
 QUESTIONS = {
-    "horizon": {
-        "q": {"en": "When could the client need this money?", "fr": "Dans combien de temps le client peut-il avoir besoin de cet argent ?",
-              "de": "Wann könnte der Kunde dieses Geld brauchen?"},
-        "a": {"en": ["Within 2 years", "2 to 5 years", "5 to 8 years", "More than 8 years"],
-              "fr": ["Moins de 2 ans", "2 à 5 ans", "5 à 8 ans", "Plus de 8 ans"],
-              "de": ["In weniger als 2 Jahren", "2 bis 5 Jahre", "5 bis 8 Jahre", "Mehr als 8 Jahre"]}},
-    "knowledge": {
-        "q": {"en": "Which investments does the client know well?", "fr": "Quels placements le client connaît-il bien ?",
-              "de": "Welche Anlagen kennt der Kunde gut?"},
-        "a": {"en": ["Savings accounts only", "Also fonds euros and bonds", "Also shares and funds",
-                     "Also complex products (structured products, options)"],
-              "fr": ["Seulement les livrets", "Aussi le fonds euros et les obligations", "Aussi les actions et les fonds",
-                     "Aussi les produits complexes (produits structurés, options)"],
-              "de": ["Nur Sparkonten", "Auch fonds euros und Anleihen", "Auch Aktien und Fonds",
-                     "Auch komplexe Produkte (strukturierte Produkte, Optionen)"]}},
-    "experience": {
-        "q": {"en": "For how long has the client invested in shares or funds?", "fr": "Depuis combien de temps le client investit-il en actions ou en fonds ?",
-              "de": "Seit wann investiert der Kunde in Aktien oder Fonds?"},
-        "a": {"en": ["Never", "Less than 2 years", "2 to 5 years", "More than 5 years"],
-              "fr": ["Jamais", "Moins de 2 ans", "2 à 5 ans", "Plus de 5 ans"],
-              "de": ["Nie", "Weniger als 2 Jahre", "2 bis 5 Jahre", "Mehr als 5 Jahre"]}},
-    "reaction": {
-        "q": {"en": "The investments lose 20% in 3 months. What does the client do?",
-              "fr": "Les placements perdent 20 % en 3 mois. Que fait le client ?",
-              "de": "Die Anlagen verlieren 20 % in 3 Monaten. Was macht der Kunde?"},
-        "a": {"en": ["Sells everything", "Sells a part", "Waits", "Buys more"],
-              "fr": ["Il vend tout", "Il vend une partie", "Il attend", "Il achète plus"],
-              "de": ["Verkauft alles", "Verkauft einen Teil", "Wartet ab", "Kauft nach"]}},
-    "loss": {
-        "q": {"en": "What loss in one year can the client bear without changing their life?",
-              "fr": "Quelle perte sur un an le client peut-il supporter sans changer sa vie ?",
-              "de": "Welchen Verlust in einem Jahr kann der Kunde tragen, ohne sein Leben zu ändern?"},
-        "a": {"en": ["None", "Up to 10%", "Up to 20%", "More than 20%"],
-              "fr": ["Aucune", "Jusqu'à 10 %", "Jusqu'à 20 %", "Plus de 20 %"],
-              "de": ["Keinen", "Bis 10 %", "Bis 20 %", "Mehr als 20 %"]}},
-    "objective": {
-        "q": {"en": "Main goal of the client?", "fr": "Objectif principal du client ?", "de": "Hauptziel des Kunden?"},
-        "a": {"en": ["Protect the capital", "Regular income", "Moderate growth", "Strong growth"],
-              "fr": ["Protéger le capital", "Des revenus réguliers", "Une croissance modérée", "Une forte croissance"],
-              "de": ["Kapital schützen", "Regelmäßige Erträge", "Moderates Wachstum", "Starkes Wachstum"]}},
-    "esg": {
-        "q": {"en": "Does the client want sustainable investments?", "fr": "Le client souhaite-t-il des placements durables ?",
-              "de": "Wünscht der Kunde nachhaltige Anlagen?"},
-        "a": {"en": ["No preference", "Yes, for a part", "Yes, as much as possible"],
-              "fr": ["Pas de préférence", "Oui, pour une partie", "Oui, le plus possible"],
-              "de": ["Keine Präferenz", "Ja, für einen Teil", "Ja, so viel wie möglich"]}},
+    "education": {"block": "A", "q": _t("Education", "Niveau d'études", "Ausbildung"),
+                  "a": {"en": ["Secondary school", "Higher education", "Higher education in finance or economics"],
+                        "fr": ["Lycée ou moins", "Études supérieures", "Études supérieures en finance ou en économie"],
+                        "de": ["Schule", "Hochschule", "Hochschule in Finanzen oder Wirtschaft"]}},
+    "liquidity": {"block": "D", "q": _t("Part of the money that may be needed within 2 years",
+                                       "Part de l'argent dont le client peut avoir besoin d'ici 2 ans",
+                                       "Anteil des Geldes, der in 2 Jahren gebraucht werden kann"),
+                  "a": {"en": ["None", "Less than 10%", "10 to 30%", "More than 30%"],
+                        "fr": ["Aucune", "Moins de 10 %", "10 à 30 %", "Plus de 30 %"],
+                        "de": ["Keiner", "Unter 10 %", "10 bis 30 %", "Über 30 %"]}},
+    "horizon": {"block": "E", "q": _t("When could the client need this money?",
+                                     "Dans combien de temps le client peut-il avoir besoin de cet argent ?",
+                                     "Wann könnte der Kunde dieses Geld brauchen?"),
+                "a": {"en": ["Within 2 years", "2 to 5 years", "5 to 8 years", "More than 8 years"],
+                      "fr": ["Moins de 2 ans", "2 à 5 ans", "5 à 8 ans", "Plus de 8 ans"],
+                      "de": ["In weniger als 2 Jahren", "2 bis 5 Jahre", "5 bis 8 Jahre", "Mehr als 8 Jahre"]}},
+    "reaction": {"block": "E", "q": _t("The investments lose 20% in 3 months. What does the client do?",
+                                      "Les placements perdent 20 % en 3 mois. Que fait le client ?",
+                                      "Die Anlagen verlieren 20 % in 3 Monaten. Was macht der Kunde?"),
+                 "a": {"en": ["Sells everything", "Sells a part", "Waits", "Buys more"],
+                       "fr": ["Il vend tout", "Il vend une partie", "Il attend", "Il achète plus"],
+                       "de": ["Verkauft alles", "Verkauft einen Teil", "Wartet ab", "Kauft nach"]}},
+    "choice": {"block": "E", "q": _t("Which portfolio would the client choose for one year?",
+                                    "Quel portefeuille le client choisirait-il pour un an ?",
+                                    "Welches Portfolio würde der Kunde für ein Jahr wählen?"),
+               "a": {"en": ["A: from -2% to +4%", "B: from -8% to +12%", "C: from -18% to +25%", "D: from -30% to +40%"],
+                     "fr": ["A : de -2 % à +4 %", "B : de -8 % à +12 %", "C : de -18 % à +25 %", "D : de -30 % à +40 %"],
+                     "de": ["A: von -2 % bis +4 %", "B: von -8 % bis +12 %", "C: von -18 % bis +25 %", "D: von -30 % bis +40 %"]}},
+    "loss": {"block": "E", "q": _t("What loss in one year can the client bear without changing their life?",
+                                  "Quelle perte sur un an le client peut-il supporter sans changer sa vie ?",
+                                  "Welchen Verlust in einem Jahr kann der Kunde tragen, ohne sein Leben zu ändern?"),
+             "a": {"en": ["None", "Up to 10%", "Up to 20%", "More than 20%"],
+                   "fr": ["Aucune", "Jusqu'à 10 %", "Jusqu'à 20 %", "Plus de 20 %"],
+                   "de": ["Keinen", "Bis 10 %", "Bis 20 %", "Mehr als 20 %"]}},
+    "objective": {"block": "E", "q": _t("Main goal of the client?", "Objectif principal du client ?", "Hauptziel des Kunden?"),
+                  "a": {"en": ["Protect the capital", "Regular income", "Moderate growth", "Strong growth"],
+                        "fr": ["Protéger le capital", "Des revenus réguliers", "Une croissance modérée", "Une forte croissance"],
+                        "de": ["Kapital schützen", "Regelmäßige Erträge", "Moderates Wachstum", "Starkes Wachstum"]}},
+    "esg": {"block": "F", "q": _t("Does the client want sustainable investments?",
+                                 "Le client souhaite-t-il des placements durables ?",
+                                 "Wünscht der Kunde nachhaltige Anlagen?"),
+            "a": {"en": ["No preference", "Yes, for a part", "Yes, as much as possible"],
+                  "fr": ["Pas de préférence", "Oui, pour une partie", "Oui, le plus possible"],
+                  "de": ["Keine Präferenz", "Ja, für einen Teil", "Ja, so viel wie möglich"]}},
+    "esg_taxonomy": {"block": "F", "q": _t("Minimum share in green activities (EU Taxonomy)",
+                                          "Part minimum dans des activités vertes (taxonomie européenne)",
+                                          "Mindestanteil an grünen Tätigkeiten (EU-Taxonomie)"),
+                     "a": {k: ["0 %", "5 %", "10 %", "20 %", "50 %"] for k in ("en", "fr", "de")}},
+    "esg_sfdr": {"block": "F", "q": _t("Minimum share in sustainable investments (SFDR)",
+                                      "Part minimum en investissements durables (SFDR)",
+                                      "Mindestanteil an nachhaltigen Investitionen (SFDR)"),
+                 "a": {k: ["0 %", "5 %", "10 %", "20 %", "50 %"] for k in ("en", "fr", "de")}},
 }
 
+# B. Product families: (key, label, knowledge level 0-3)
+FAMILIES = [
+    ("savings", _t("Savings accounts, money market funds", "Livrets, fonds monétaires", "Sparkonten, Geldmarktfonds"), 0),
+    ("fonds_euros", _t("Fonds euros (assurance-vie)", "Fonds euros (assurance-vie)", "Fonds euros (Lebensversicherung)"), 1),
+    ("bonds", _t("Bonds", "Obligations", "Anleihen"), 1),
+    ("shares", _t("Shares", "Actions", "Aktien"), 2),
+    ("funds", _t("Funds and ETFs", "Fonds et ETF", "Fonds und ETF"), 2),
+    ("scpi", _t("Real estate funds (SCPI)", "Immobilier papier (SCPI)", "Immobilienfonds (SCPI)"), 2),
+    ("structured", _t("Structured products", "Produits structurés", "Strukturierte Produkte"), 3),
+    ("private_equity", _t("Private equity", "Capital-investissement (private equity)", "Private Equity"), 3),
+    ("derivatives", _t("Options, futures, leverage", "Options, contrats à terme, effet de levier", "Optionen, Futures, Hebel"), 3),
+]
+YEARS = _t(["Never", "Under 2 years", "2 to 5 years", "Over 5 years"],
+           ["Jamais", "Moins de 2 ans", "2 à 5 ans", "Plus de 5 ans"],
+           ["Nie", "Unter 2 Jahren", "2 bis 5 Jahre", "Über 5 Jahre"])
+TRADES = _t(["None", "1 to 5", "6 to 20", "More than 20"], ["Aucune", "1 à 5", "6 à 20", "Plus de 20"],
+            ["Keine", "1 bis 5", "6 bis 20", "Mehr als 20"])
+
+# C. Short test (answer True or False). Checks basic notions (ESMA guideline 4, paras 46-47).
+QUIZ = [
+    (_t("A share can lose all its value.", "Une action peut perdre toute sa valeur.", "Eine Aktie kann ihren ganzen Wert verlieren."), True),
+    (_t("A bond can never lose value.", "Une obligation ne peut jamais perdre de valeur.", "Eine Anleihe kann nie an Wert verlieren."), False),
+    (_t("A higher expected return comes with a higher risk.", "Un rendement espéré plus élevé va avec un risque plus élevé.",
+        "Eine höhere erwartete Rendite geht mit höherem Risiko einher."), True),
+    (_t("A fund of 50 companies is usually less risky than one share.", "Un fonds de 50 sociétés est en général moins risqué qu'une seule action.",
+        "Ein Fonds mit 50 Firmen ist meist weniger riskant als eine einzelne Aktie."), True),
+    (_t("The capital of a structured product is always protected.", "Le capital d'un produit structuré est toujours protégé.",
+        "Das Kapital eines strukturierten Produkts ist immer geschützt."), False),
+    (_t("When interest rates rise, existing bonds lose value.", "Quand les taux montent, les obligations existantes perdent de la valeur.",
+        "Wenn die Zinsen steigen, verlieren bestehende Anleihen an Wert."), True),
+]
+GOALS = {"protect": _t("Protect the capital", "Protéger le capital", "Kapital schützen"),
+         "income": _t("Extra income", "Revenus complémentaires", "Zusatzeinkommen"),
+         "growth": _t("Grow the capital", "Faire croître le capital", "Kapital vermehren"),
+         "retirement": _t("Retirement", "Retraite", "Ruhestand"),
+         "home": _t("Buy a home", "Achat immobilier", "Immobilienkauf"),
+         "transmit": _t("Pass on to children", "Transmettre", "Vererben")}
+PAI = {"climate": _t("Climate (greenhouse gas)", "Climat (gaz à effet de serre)", "Klima (Treibhausgase)"),
+       "biodiversity": _t("Biodiversity", "Biodiversité", "Biodiversität"),
+       "water": _t("Water and waste", "Eau et déchets", "Wasser und Abfall"),
+       "social": _t("Human rights, work conditions", "Droits humains, conditions de travail", "Menschenrechte, Arbeitsbedingungen"),
+       "weapons": _t("Controversial weapons", "Armes controversées", "Umstrittene Waffen"),
+       "governance": _t("Corruption, governance", "Corruption, gouvernance", "Korruption, Unternehmensführung")}
 PROFILES = {
     1: {"en": "Prudent", "fr": "Prudent", "de": "Vorsichtig"},
     2: {"en": "Moderate", "fr": "Modéré", "de": "Moderat"},
@@ -79,17 +142,72 @@ MAX_SRI = {1: 2, 2: 3, 3: 4, 4: 5, 5: 7}   # our choice: highest risk level (1-7
 # Limits: answer index -> highest profile allowed by that answer
 HORIZON_CAP = [1, 3, 4, 5]
 LOSS_CAP = [1, 2, 4, 5]
+LIQUIDITY_CAP = [5, 5, 3, 2]
 KNOW_CAP = {0: 2, 1: 2, 2: 3, 3: 3, 4: 4, 5: 4, 6: 5}     # knowledge + experience (0 to 6)
-TOLERANCE = {0: 1, 1: 1, 2: 2, 3: 3, 4: 3, 5: 4, 6: 5}    # reaction + objective (0 to 6)
+TOLERANCE = {0: 1, 1: 1, 2: 2, 3: 2, 4: 3, 5: 3, 6: 4, 7: 4, 8: 5, 9: 5}   # reaction + choice + objective (0 to 9)
+CUSHION_CAP = 3          # our choice: without a safety cushion, not more than Balanced
+LEVEL = {k: lvl for k, _, lvl in FAMILIES}
 
 
-def profile(r: RiskAnswers) -> dict:
-    base = TOLERANCE[r.reaction + r.objective]
-    caps = {"horizon": HORIZON_CAP[r.horizon], "loss": LOSS_CAP[r.loss],
-            "knowledge": KNOW_CAP[r.knowledge + r.experience]}
+def quiz_score(r: RiskAnswers):
+    answered = [(a, QUIZ[i][1]) for i, a in enumerate(r.quiz[:len(QUIZ)]) if a is not None]
+    return sum(a == ok for a, ok in answered), len(answered)
+
+
+def knowledge(r: RiskAnswers) -> dict:
+    """Knowledge 0-3 and experience 0-3, from the product table, checked by the test."""
+    if not r.products:                       # old short questionnaire
+        return {"declared": r.knowledge, "k": r.knowledge, "e": r.experience, "test_ok": None}
+    known = [LEVEL.get(p.family, 0) for p in r.products if p.knows]
+    declared = max(known, default=0)
+    e = max((p.years for p in r.products if p.invested and LEVEL.get(p.family, 0) >= 2), default=0)
+    right, n = quiz_score(r)
+    test_ok = None if n == 0 else right / n >= 0.5
+    k = declared
+    if test_ok is False:
+        k = min(k, 1)                          # what the client says is not confirmed by the test
+    elif test_ok and (r.finance_job or r.education == 2) and right == n:
+        k = max(k, 2)
+    return {"declared": declared, "k": k, "e": e, "test_ok": test_ok, "right": right, "n": n}
+
+
+def contradictions(r: RiskAnswers, kn: dict = None) -> list:
+    kn = kn or knowledge(r)
+    out = []
+    if kn["test_ok"] is False and kn["declared"] >= 2:
+        out.append("know_test")
+    if r.objective == 3 and r.horizon == 0:
+        out.append("growth_short")
+    if r.loss == 3 and r.reaction == 0:
+        out.append("loss_reaction")
+    if r.choice == 3 and r.loss <= 1:
+        out.append("choice_loss")
+    if any(g.horizon < 2 for g in r.goals) and r.horizon >= 2:
+        out.append("goal_horizon")
+    if r.liquidity >= 2 and r.horizon >= 2:
+        out.append("liquidity_horizon")
+    if kn["declared"] == 3 and kn["e"] == 0 and r.products:
+        out.append("complex_no_exp")
+    return out
+
+
+def profile(r: RiskAnswers, cushion_ok: bool = True) -> dict:
+    kn = knowledge(r)
+    base = TOLERANCE[min(r.reaction + r.choice + r.objective + (r.reaction if not r.products and not r.choice else 0), 9)]
+    caps = {"horizon": HORIZON_CAP[r.horizon], "loss": LOSS_CAP[r.loss], "knowledge": KNOW_CAP[kn["k"] + kn["e"]],
+            "liquidity": LIQUIDITY_CAP[r.liquidity]}
+    if not cushion_ok:
+        caps["capacity"] = CUSHION_CAP
     level = min([base] + list(caps.values()))
     limited_by = [k for k, v in caps.items() if v == level and v < base]
-    return {"level": level, "base": base, "caps": caps, "limited_by": limited_by, "max_sri": MAX_SRI[level]}
+    return {"level": level, "base": base, "caps": caps, "limited_by": limited_by, "max_sri": MAX_SRI[level],
+            "knowledge": kn, "contradictions": contradictions(r, kn)}
+
+
+def answered(r: RiskAnswers) -> int:
+    """How many answers the questionnaire holds (to show it is complete)."""
+    return (len(QUESTIONS) + 1 + 4 * len(r.products) + sum(a is not None for a in r.quiz) + 2 * len(r.goals)
+            + len(r.esg_pai))
 
 
 def position_sri(asset_class: str, name: str = "", sector: str = "") -> int:
@@ -122,3 +240,13 @@ def adequacy(c: ClientFile, max_sri: int) -> dict:
     # Our rule: the portfolio fits if its average risk is within the profile and less than a quarter is above it.
     fits = avg <= max_sri and above_share <= 0.25
     return {"rows": rows, "avg": avg, "above": above, "above_share": above_share, "fits": fits}
+
+
+def profile_for(c: ClientFile) -> dict | None:
+    """Profile of a client, using the safety cushion from the balance sheet (capacity to bear losses)."""
+    if not c.profile.risk:
+        return None
+    from .rules import total_cash
+    from .wealth import emergency
+    em = emergency(c, total_cash(c))
+    return profile(c.profile.risk, cushion_ok=em["ok"] if em else True)

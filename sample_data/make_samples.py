@@ -30,6 +30,11 @@ def pos(name, cls, value, cost=None, isin=None, market=None, qty=None):
             "quantity": qty, "sector": None, "market": market, "exchange": None}
 
 
+def prod(family, years, trades=0, knows=True):
+    """One line of the investor questionnaire: product family, years invested (0 = never), operations per year."""
+    return {"family": family, "knows": knows, "invested": years > 0, "years": years, "trades": trades}
+
+
 def avis(**kw):
     base = dict(salaires=None, revenus_source_etrangere=None, pays_revenus_etrangers=None,
                 pensions_retraites=None, revenus_capitaux_mobiliers=None, plus_values_mobilieres=None,
@@ -45,9 +50,15 @@ CLIENTS = {
         "address": "12 rue des Exemples, 57100 Thionville",
         "profile": {"people": [
             {"name": "Thomas Mercier", "age": 52, "nationalities": ["FR"],
-             "country_of_residence": "FR", "country_of_work": "LU"},
+             "country_of_residence": "FR", "country_of_work": "LU",
+             "kyc": {"profession": "Ingénieur dans une banque à Luxembourg", "id_doc": "passport", "id_expiry": "2031-04-18",
+                     "address_proof": True, "tax_residence": ["FR"], "us_person": False, "pep": "no",
+                     "sanctions_checked": True}},
             {"name": "Hélène Mercier", "age": 49, "nationalities": ["FR", "US"],
-             "country_of_residence": "FR", "country_of_work": "FR"}], "children": 2,
+             "country_of_residence": "FR", "country_of_work": "FR",
+             "kyc": {"profession": "Professeure d'anglais", "id_doc": "id_card", "id_expiry": "2029-09-02",
+                     "address_proof": True, "tax_residence": ["FR"], "us_person": True, "tin": "XXX-XX-4821 (fictif)",
+                     "pep": "no", "sanctions_checked": True}}], "children": 2,
             "union": "marriage", "regime": "communaute", "has_will": False, "av_beneficiary": "spouse",
             "real_estate": [
                 {"name": "Maison, Thionville", "kind": "main_home", "value": 620000, "owner": "Joint"},
@@ -58,8 +69,17 @@ CLIENTS = {
                 {"name": "Prêt appartement", "kind": "mortgage", "remaining": 160000, "monthly": 1100, "end_year": 2039,
                  "rate": 0.031, "property": "Appartement loué, Metz", "owner": "Joint"}],
             "budget": {"income_month": 11900, "spending_month": 5600},
-            "risk": {"horizon": 3, "knowledge": 2, "experience": 3, "reaction": 2, "loss": 2, "objective": 2,
-                     "esg": 1, "date": "2026-11-30"},
+            "risk": {"education": 1, "finance_job": True,
+                     "products": [prod("savings", 3), prod("fonds_euros", 3), prod("bonds", 0, knows=True),
+                                  prod("shares", 3, 1), prod("funds", 3, 1)],
+                     "quiz": [True, False, True, True, False, True],
+                     "goals": [{"kind": "retirement", "horizon": 12, "amount": 200000},
+                               {"kind": "transmit", "horizon": 20}],
+                     "liquidity": 1, "horizon": 3, "reaction": 2, "choice": 1, "loss": 2, "objective": 2,
+                     "esg": 1, "esg_taxonomy": 1, "esg_sfdr": 2, "esg_pai": ["climate"], "date": "2026-11-30"},
+            "onboarding": {"purpose": ["retirement", "tax", "transmit"], "wealth_origin": ["salary", "real_estate"],
+                           "funds_origin": "Épargne sur salaires (Luxembourg)", "funds_amount": 60000,
+                           "funds_proof": False, "date": "2026-11-30"},
             "retirement_age": 64, "pension_month": 5200, "target_month": 7500,
             "actions": [{"text": "Envoyer la liste des pièces pour ouvrir le PER", "due": "2026-12-18"}]},
         "avis": avis(
@@ -89,9 +109,15 @@ CLIENTS = {
         "address": "8 avenue des Exemples, 92200 Neuilly-sur-Seine",
         "profile": {"people": [
             {"name": "Bernard Durand", "age": 72, "nationalities": ["FR"],
-             "country_of_residence": "FR", "country_of_work": None},
+             "country_of_residence": "FR", "country_of_work": None,
+             "kyc": {"profession": "Retraité, ancien chirurgien", "id_doc": "id_card", "id_expiry": "2030-01-15",
+                     "address_proof": True, "tax_residence": ["FR"], "us_person": False, "pep": "family",
+                     "sanctions_checked": True}},
             {"name": "Monique Durand", "age": 70, "nationalities": ["FR", "BE"],
-             "country_of_residence": "FR", "country_of_work": None}], "children": 3,
+             "country_of_residence": "FR", "country_of_work": None,
+             "kyc": {"profession": "Retraitée, ancienne pharmacienne", "id_doc": "passport", "id_expiry": "2028-06-30",
+                     "address_proof": True, "tax_residence": ["FR"], "us_person": False, "pep": "family",
+                     "sanctions_checked": True}}], "children": 3,
             "union": "marriage", "regime": "communaute", "has_will": False, "av_beneficiary": "children",
             "real_estate": [
                 {"name": "Appartement, Neuilly", "kind": "main_home", "value": 1400000, "owner": "Joint"},
@@ -100,8 +126,18 @@ CLIENTS = {
                  "rent_year": 13500}],
             "debts": [],
             "budget": {"income_month": 14500, "spending_month": 7800},
-            "risk": {"horizon": 1, "knowledge": 2, "experience": 3, "reaction": 1, "loss": 1, "objective": 1,
+            "risk": {"education": 1, "products": [prod("savings", 3), prod("fonds_euros", 3), prod("bonds", 3),
+                                                   prod("shares", 3, 1), prod("funds", 3)],
+                     "quiz": [True, False, True, True, False, False],
+                     "goals": [{"kind": "income", "horizon": 5, "amount": 300000},
+                               {"kind": "transmit", "horizon": 15, "amount": 600000}],
+                     "liquidity": 1, "horizon": 1, "reaction": 1, "choice": 1, "loss": 1, "objective": 1,
                      "esg": 0, "date": "2026-11-30"},
+            "dernier_vivant": True,
+            "gifts": [{"year": 2018, "to": "each_child", "amount": 50000, "giver": "Joint"}],
+            "onboarding": {"purpose": ["income", "transmit"], "wealth_origin": ["salary", "business", "inheritance"],
+                           "funds_origin": "Vente d'actions LVMH en 2025", "funds_amount": 400000,
+                           "funds_proof": True, "date": "2026-11-30"},
             "retirement_age": 62, "pension_month": 8000, "target_month": 9500},
         "avis": avis(
             declarants="DURAND Bernard et DURAND Monique", annee_revenus=2025, situation_famille="marie_pacse",
@@ -130,8 +166,11 @@ CLIENTS = {
         "address": "3 rue des Exemples, 74100 Annemasse",
         "profile": {"people": [
             {"name": "Léa Martin", "age": 29, "nationalities": ["FR"],
-             "country_of_residence": "FR", "country_of_work": "CH"}], "children": 0,
-            "union": "single", "budget": {"income_month": 6900, "spending_month": 3300},
+             "country_of_residence": "FR", "country_of_work": "CH",
+             "kyc": {"profession": "Analyste financière à Genève", "id_doc": "id_card", "id_expiry": "2033-05-11",
+                     "tax_residence": ["FR"], "us_person": False}}], "children": 0,
+            "union": "single", "parents_alive": 2, "siblings": 1,
+            "onboarding": {"purpose": ["growth", "home"], "wealth_origin": ["salary"]}, "budget": {"income_month": 6900, "spending_month": 3300},
             "risk": {"horizon": 3, "knowledge": 1, "experience": 1, "reaction": 3, "loss": 2, "objective": 3,
                      "esg": 2, "date": "2026-11-30"},
             "retirement_age": 64, "pension_month": 2900, "target_month": 4200},

@@ -89,12 +89,27 @@ class Statement(BaseModel):
 # ---------------------------------------------------------------------------
 # 3. Client profile (filled by the advisor in the dashboard)
 # ---------------------------------------------------------------------------
+class PersonKYC(BaseModel):
+    """Know your client (KYC) facts for one person. None = not asked yet."""
+    profession: Optional[str] = None
+    id_doc: Optional[Literal["id_card", "passport", "residence_permit"]] = None
+    id_expiry: Optional[str] = Field(None, description="YYYY-MM-DD")
+    address_proof: bool = False
+    tax_residence: list[str] = Field(default_factory=list, description="Countries of tax residence (CRS)")
+    tin: Optional[str] = Field(None, description="Tax number abroad (needed when a tax residence is not France)")
+    us_person: Optional[bool] = Field(None, description="US citizen, green card or US tax resident (FATCA)")
+    pep: Optional[Literal["no", "pep", "family", "associate"]] = Field(
+        None, description="Politically exposed person, or family member or close associate of one")
+    sanctions_checked: bool = False
+
+
 class Person(BaseModel):
     name: str
     age: int
     nationalities: list[str] = Field(description="Country codes, e.g. ['FR', 'US']")
     country_of_residence: str = "FR"
     country_of_work: Optional[str] = None
+    kyc: Optional[PersonKYC] = None
 
 
 class Property(BaseModel):
@@ -123,15 +138,66 @@ class Budget(BaseModel):
     spending_month: float = Field(description="Spending per month, WITHOUT loan payments")
 
 
+class ProductKnow(BaseModel):
+    """One product family in the investor questionnaire."""
+    family: str
+    knows: bool = False
+    invested: bool = False
+    years: int = Field(0, description="0 never, 1 less than 2 years, 2 two to five years, 3 more than 5 years")
+    trades: int = Field(0, description="Operations per year: 0 none, 1 one to five, 2 six to twenty, 3 more")
+
+
+class Goal(BaseModel):
+    kind: str = Field(description="protect, income, growth, retirement, home, transmit")
+    horizon: int = Field(description="Years until the money is needed")
+    amount: Optional[float] = None
+
+
 class RiskAnswers(BaseModel):
     """Answers to the investor questionnaire (MiFID II). Each answer = index of the choice (0 = most prudent)."""
+    # A. Who the client is
+    education: int = 0
+    finance_job: bool = False
+    # B. Knowledge and experience, product by product
+    products: list[ProductKnow] = Field(default_factory=list)
+    # C. Short test (so we do not rely only on what the client says)
+    quiz: list[Optional[bool]] = Field(default_factory=list)
+    # D. Goals and money needed soon
+    goals: list[Goal] = Field(default_factory=list)
+    liquidity: int = 0
+    # E. Risk
     horizon: int = 0
-    knowledge: int = 0
-    experience: int = 0
     reaction: int = 0
+    choice: int = 0
     loss: int = 0
     objective: int = 0
+    # F. Sustainability preferences
     esg: int = 0
+    esg_taxonomy: int = 0
+    esg_sfdr: int = 0
+    esg_pai: list[str] = Field(default_factory=list)
+    # Old short version (kept so old client files still open)
+    knowledge: int = 0
+    experience: int = 0
+    date: Optional[str] = None
+
+
+class Gift(BaseModel):
+    """A gift made in the past (counts for 15 years: rappel fiscal)."""
+    year: int
+    to: Literal["each_child", "partner", "other"] = "each_child"
+    amount: float = Field(description="Amount for EACH receiver")
+    giver: str = "joint"
+
+
+class Onboarding(BaseModel):
+    """Anti money laundering facts for the household (LCB-FT)."""
+    purpose: list[str] = Field(default_factory=list, description="Why the client comes to the bank")
+    wealth_origin: list[str] = Field(default_factory=list, description="How the wealth was built")
+    funds_origin: Optional[str] = Field(None, description="Where the money brought to the bank comes from")
+    funds_amount: Optional[float] = None
+    funds_proof: bool = False
+    documents: list[str] = Field(default_factory=list, description="Documents received")
     date: Optional[str] = None
 
 
@@ -147,7 +213,7 @@ class ClientProfile(BaseModel):
     children: int = 0
     # Family and wealth facts that are not on the two documents (typed by the advisor)
     union: Optional[Literal["marriage", "pacs", "cohabiting", "single"]] = None
-    regime: Optional[Literal["communaute", "separation"]] = Field(None, description="Marriage contract")
+    regime: Optional[Literal["communaute", "separation", "universelle"]] = Field(None, description="Marriage contract")
     has_will: bool = False
     av_beneficiary: Literal["spouse", "children", "other"] = "spouse"
     real_estate: list[Property] = Field(default_factory=list)
@@ -158,6 +224,14 @@ class ClientProfile(BaseModel):
     pension_month: Optional[float] = Field(None, description="Expected pension per month (info-retraite.fr)")
     target_month: Optional[float] = Field(None, description="Income wanted per month in retirement")
     actions: list[Action] = Field(default_factory=list)
+    # Family beyond the household (inheritance) and anti money laundering file
+    children_other_union: int = Field(0, description="How many of the children are NOT common to the couple")
+    parents_alive: Optional[int] = Field(None, description="Parents of the main person still alive (0, 1, 2)")
+    siblings: Optional[int] = None
+    disabled_child: bool = False
+    dernier_vivant: bool = Field(False, description="Donation au dernier vivant signed between spouses")
+    gifts: list[Gift] = Field(default_factory=list)
+    onboarding: Optional[Onboarding] = None
 
 
 # ---------------------------------------------------------------------------

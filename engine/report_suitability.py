@@ -19,6 +19,12 @@ T = {
     "date": {"en": "Date", "fr": "Date", "de": "Datum"},
     "s1": {"en": "1. Investor profile", "fr": "1. Profil investisseur", "de": "1. Anlegerprofil"},
     "result": {"en": "Result", "fr": "Résultat", "de": "Ergebnis"},
+    "known": {"en": "Products known (invested since)", "fr": "Produits connus (investit depuis)",
+              "de": "Bekannte Produkte (investiert seit)"},
+    "quiz": {"en": "Knowledge test", "fr": "Test de connaissances", "de": "Wissenstest"},
+    "quiz_v": {"en": "{r} of {n} right", "fr": "{r} sur {n} justes", "de": "{r} von {n} richtig"},
+    "goals": {"en": "Goals (years)", "fr": "Objectifs (années)", "de": "Ziele (Jahre)"},
+    "contra": {"en": "To clear up with the client", "fr": "À clarifier avec le client", "de": "Mit dem Kunden zu klären"},
     "max": {"en": "highest risk allowed {m} on 7", "fr": "risque maximum autorisé {m} sur 7", "de": "höchstes erlaubtes Risiko {m} von 7"},
     "s2": {"en": "2. Situation", "fr": "2. Situation", "de": "2. Situation"},
     "net": {"en": "Net wealth", "fr": "Patrimoine net", "de": "Nettovermögen"},
@@ -94,7 +100,22 @@ def suitability_pdf(d: dict) -> bytes:
           grid([[tx("client"), f'{d["title"]} ({", ".join(d["people"])})'], [tx("no"), d["client_no"]], [tx("date"), today]],
                [45 * mm, 129 * mm]),
           Paragraph(esc(tx("s1")), H2)]
-    rows = [[q["q"][lang], q["a"][lang][d["answers"].get(k, 0)]] for k, q in QUESTIONS.items()]
+    from .suitability import FAMILIES, GOALS, YEARS
+    ans = d["answers"]
+    rows = [[q["q"][lang], q["a"][lang][min(ans.get(k, 0), len(q["a"][lang]) - 1)]] for k, q in QUESTIONS.items()]
+    labels = {k: lbl[lang] for k, lbl, _ in FAMILIES}
+    known = [f'{labels.get(x["family"], x["family"])} ({YEARS[lang][x["years"]].lower()})'
+             for x in ans.get("products", []) if x.get("knows")]
+    if known:
+        rows.append([tx("known"), ", ".join(known)])
+    kn = p.get("knowledge", {})
+    if kn.get("n"):
+        rows.append([tx("quiz"), tx("quiz_v", r=kn["right"], n=kn["n"])])
+    if ans.get("goals"):
+        rows.append([tx("goals"), ", ".join(f'{GOALS.get(g["kind"], {}).get(lang, g["kind"])} ({g["horizon"]})'
+                                             for g in ans["goals"])])
+    if d.get("contradictions"):
+        rows.append([tx("contra"), " ".join(d["contradictions"])])
     rows.append([f'<b>{tx("result")}</b>', f'<b>{PROFILES[p["level"]][lang]}</b>, {tx("max", m=p["max_sri"])}'])
     t = Table([[Paragraph(c if "<b>" in c else esc(c), B) for c in r] for r in rows], colWidths=[100 * mm, 74 * mm])
     t.setStyle(TableStyle([("ROWBACKGROUNDS", (0, 0), (-1, -1), [colors.white, colors.HexColor("#f6f7fc")]),

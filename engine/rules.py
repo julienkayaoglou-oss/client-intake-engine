@@ -297,13 +297,13 @@ def rule_emergency(c: ClientFile, lang="en") -> Optional[Flag]:
 
 
 def rule_suitability(c: ClientFile, lang="en") -> Optional[Flag]:
-    from .suitability import PROFILES, adequacy, profile
+    from .suitability import PROFILES, adequacy, profile_for
     if not c.statement:
         return None
     if not c.profile.risk:
         return Flag("suitability", t("suit.missing_title", lang), "high", t("suit.missing", lang),
                     t("suit.missing_talk", lang), ["mifid_suitability"])
-    p = profile(c.profile.risk)
+    p = profile_for(c)
     a = adequacy(c, p["max_sri"])
     if a["fits"]:
         return None
@@ -322,6 +322,29 @@ def rule_partner(c: ClientFile, lang="en") -> Optional[Flag]:
                 ["spouse_legal_share", "other_heir_rate"])
 
 
+def rule_kyc(c: ClientFile, lang="en") -> Optional[Flag]:
+    from .kyc import check
+    k = check(c)
+    if k["expired"]:
+        return Flag("kyc", t("kyc.expired_title", lang), "high", t("kyc.expired", lang, names=", ".join(k["expired"])),
+                    t("kyc.talk", lang), ["kyc_identity"])
+    if not k["missing"]:
+        return None
+    prio = "high" if k["score"] < 0.6 else "medium"
+    return Flag("kyc", t("kyc.title", lang), prio,
+                t("kyc.reason", lang, n=len(k["missing"]), score=pct(k["score"], lang)),
+                t("kyc.talk", lang), ["kyc_identity", "kyc_relationship", "crs_self_cert"])
+
+
+def rule_pep(c: ClientFile, lang="en") -> Optional[Flag]:
+    from .kyc import check
+    k = check(c)
+    if not k["enhanced"]:
+        return None
+    return Flag("pep", t("pep.title", lang), "high", t("pep.reason", lang, names=k["reasons"][0][1]),
+                t("pep.talk", lang), ["pep_rule"])
+
+
 # ---------------------------------------------------------------------------
 # YOUR RULE: an empty slot for your own idea (optional). See the README.
 # ---------------------------------------------------------------------------
@@ -332,7 +355,7 @@ def rule_my_rule(c: ClientFile, lang="en") -> Optional[Flag]:
 ALL_RULES = [
     rule_per, rule_wrappers, rule_high_income, rule_concentration, rule_cash,
     rule_assurance_vie_70, rule_open_pea, rule_international,
-    rule_ifi, rule_debt, rule_emergency, rule_suitability, rule_partner, rule_my_rule,
+    rule_ifi, rule_debt, rule_emergency, rule_suitability, rule_partner, rule_kyc, rule_pep, rule_my_rule,
 ]
 
 PRIORITY = {"high": 0, "medium": 1, "low": 2}
