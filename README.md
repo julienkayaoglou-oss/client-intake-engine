@@ -4,6 +4,8 @@ A wealth manager gets a new client. The client sends their **French tax notice**
 and their **bank statement**. This tool reads both, checks the numbers, finds the topics to
 discuss, and writes a **one-page first meeting brief** for the advisor.
 
+**Live demo:** https://client-intake-engine.streamlit.app/ (fictional sample client, AI switched off, no cost)
+
 All data in this project is **fictional**.
 
 ---
