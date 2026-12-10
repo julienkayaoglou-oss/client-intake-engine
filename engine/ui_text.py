@@ -614,3 +614,24 @@ UI.update({
     "home_hint": {"en": "Open a client to prepare the meeting.", "fr": "Ouvrez un client pour préparer le rendez-vous.",
                   "de": "Kunden öffnen, um das Gespräch vorzubereiten."},
 })
+
+# ---------------------------------------------------------------------------
+# News tab
+# ---------------------------------------------------------------------------
+UI.update({
+    "t_news": {"en": "News", "fr": "Actualités", "de": "Nachrichten"},
+    "news_intro": {"en": "Only the news that concern this client, and why. Trusted sources only, checked on {d}.",
+                   "fr": "Seulement les actualités qui concernent ce client, et pourquoi. Sources sûres uniquement, vérifiées le {d}.",
+                   "de": "Nur Nachrichten, die diesen Kunden betreffen, und warum. Nur sichere Quellen, geprüft am {d}."},
+    "news_all": {"en": "All", "fr": "Tout", "de": "Alle"},
+    "news_why": {"en": "Why this client", "fr": "Pourquoi ce client", "de": "Warum dieser Kunde"},
+    "news_none": {"en": "No news for this client right now.", "fr": "Aucune actualité pour ce client en ce moment.",
+                  "de": "Im Moment keine Nachrichten für diesen Kunden."},
+    "news_rule": {"en": "The app never says buy or sell: advice on a precise security is regulated (MiFID II). It shows what to discuss, the banker decides.",
+                  "fr": "L'app ne dit jamais acheter ou vendre : le conseil sur un titre précis est réglementé (MiFID II). Elle montre quoi aborder, le banquier décide.",
+                  "de": "Die App sagt nie kaufen oder verkaufen: Beratung zu einem Wertpapier ist reguliert (MiFID II). Sie zeigt Gesprächsthemen, der Banker entscheidet."},
+    "home_news": {"en": "This week's news for your clients", "fr": "L'actualité de la semaine pour vos clients",
+                  "de": "Nachrichten der Woche für Ihre Kunden"},
+    "news_clients": {"en": "Concerns", "fr": "Concerne", "de": "Betrifft"},
+    "news_nobody": {"en": "No client concerned", "fr": "Aucun client concerné", "de": "Kein Kunde betroffen"},
+})

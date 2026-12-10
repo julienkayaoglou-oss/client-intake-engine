@@ -136,3 +136,17 @@ def test_portfolio_lookup():
     c = ClientFile(**load("mercier"))
     apple = [r for r in positions_table(c.statement) if r["name"].startswith("Apple")][0]
     assert (apple["sector"], apple["market"], apple["exchange"]) == ("tech", "US", "Nasdaq")
+
+
+def test_news_sources_trusted_and_matching():
+    from engine.news import NEWS, relevant, source_info
+    for item in NEWS:
+        assert item["sources"]
+        for u in item["sources"]:
+            source_info(u)  # raises if the source is not in the trusted list
+        for lang in ("en", "fr", "de"):
+            assert item["title"][lang] and item["text"][lang] and item["discuss"][lang]
+    ids = {n["id"] for n in relevant(ClientFile(**load("mercier")))}
+    assert {"aapl_eu", "tte_enerparc", "lu_class_u"} <= ids and "mc_dividend" not in ids
+    ids = {n["id"] for n in relevant(ClientFile(**load("durand")))}
+    assert {"mc_dividend", "fr_pensions"} <= ids and "lu_class_u" not in ids

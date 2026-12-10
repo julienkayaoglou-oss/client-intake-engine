@@ -27,6 +27,7 @@ from engine.report import brief_to_pdf
 from engine.rules import marginal_rate, run_rules, total_cash
 from engine.schema import Account, AvisImpot, ClientFile, ClientProfile, Person, Position, Statement
 from engine.sources import N, SOURCES
+from engine.news import GROUPS as NEWS_GROUPS, NEWS, NEWS_CHECKED, STATUS as NEWS_STATUS, relevant as relevant_news, source_info
 from engine.ui_text import (ACCOUNT_LABELS, AVIS_FIELDS, CLASS_LABELS, HOW, RULES_TABLE, SAMPLE_LABELS,
                             SITUATIONS, STEPS, UI)
 from engine.validator import run_checks
@@ -178,6 +179,23 @@ LOOK_CSS = """
 /* simulation numbers: same size and weight as the number cards */
 [data-testid="stMetricValue"] {font-size:1.45rem !important; font-weight:600; font-variant-numeric:tabular-nums;}
 [data-testid="stMetricLabel"] p {color:#4f5a8f; font-size:.82rem;}
+/* news cards */
+[class*="st-key-news_"] {background:#fff; border:1px solid #eceef6; border-radius:12px; padding:1rem 1.2rem;
+    box-shadow:0 1px 2px rgba(31,41,99,.04), 0 8px 24px rgba(31,41,99,.06);}
+.nmeta {display:flex; gap:.45rem; align-items:center; flex-wrap:wrap;}
+.ngroup {font-size:.72rem; font-weight:600; border-radius:999px; padding:.1rem .55rem; background:#e6e9fc; color:#2f3c96;}
+.nstat {font-size:.72rem; font-weight:600; border-radius:999px; padding:.1rem .55rem; background:#f1f2f6; color:#555d75;}
+.nstat.proposed, .nstat.upcoming {background:#fcf1dc; color:#8a5300;}
+.nstat.decided {background:#e3f3ea; color:#1d6b45;}
+.ndate {font-size:.78rem; color:var(--muted); margin-left:auto;}
+.ntext {color:#3d4541; margin-bottom:.6rem;}
+.nwhy {background:#f3f4fd; border-radius:10px; padding:.6rem .8rem; font-size:.9rem; color:#2c3352;}
+.nwhy b, .ndisc b {display:block; font-size:.78rem; color:#4f5a8f; margin-bottom:.2rem; font-weight:600;}
+.ndisc {padding:.6rem 0; font-size:.9rem;}
+.hnews {display:grid; grid-template-columns:90px 1fr auto; gap:1rem; align-items:center; padding:.75rem 0; border-bottom:1px solid #eceef6;}
+.hnews .t {font-weight:600; color:var(--ink);} .hnews .d {color:var(--muted); font-size:.82rem;}
+.hnews .who span {display:inline-block; font-size:.76rem; background:#e6e9fc; color:#2f3c96; border-radius:999px; padding:.1rem .55rem; margin-left:.25rem;}
+.hnews .who em {font-size:.78rem; color:var(--muted); font-style:normal;}
 /* alignment: same height for labels and texts so numbers line up */
 .kpi {display:flex; flex-direction:column;}
 .kpi .l {min-height:2.5em; line-height:1.25;}
@@ -490,6 +508,29 @@ def render_steps():
                      f'<span style="color:#6b736f;font-size:.88rem">{text}</span></div>', unsafe_allow_html=True)
 
 
+def date_txt(iso, lang):
+    y, m, d = iso.split("-")
+    return f"{d}/{m}/{y}" if lang != "en" else f"{y}-{m}-{d}"
+
+
+def render_news(items, lang):
+    """News cards: what happened, why it concerns this client, what to discuss, sources."""
+    for i, n in enumerate(items):
+        with st.container(key=f"news_{n['group']}_{i}"):
+            st.markdown(f'<div class="nmeta"><span class="ngroup">{NEWS_GROUPS[n["group"]][lang]}</span>'
+                        f'<span class="nstat {n["status"]}">{NEWS_STATUS[n["status"]][lang]}</span>'
+                        f'<span class="ndate">{date_txt(n["date"], lang)}</span></div>'
+                        f'<div class="ftitle">{n["title"][lang]}</div><div class="ntext">{n["text"][lang]}</div>',
+                        unsafe_allow_html=True)
+            w1, w2 = st.columns(2, gap="large")
+            if n.get("why"):
+                w1.markdown(f'<div class="nwhy"><b>{UI["news_why"][lang]}</b>'
+                            + "".join(f"<div>{x}</div>" for x in n["why"]) + "</div>", unsafe_allow_html=True)
+            w2.markdown(f'<div class="ndisc"><b>{UI["discuss"][lang]}</b><div>{n["discuss"][lang]}</div></div>',
+                        unsafe_allow_html=True)
+            st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(f"[{source_info(u)[0]}]({u})" for u in n["sources"]))
+
+
 if st.session_state.mode == "about":
     st.title(UI["about_title"][lang])
     a_how, a_src = st.tabs([UI["t_how"][lang], UI["t_sources"][lang]])
@@ -579,6 +620,19 @@ if st.session_state.mode == "home":
                                 unsafe_allow_html=True)
                     st.button(UI["open"][lang], icon=":material/arrow_forward:", icon_position="right", key=f"open_{k}", on_click=set_mode, args=("view", k),
                               width="stretch")
+    # This week's news, with the clients each one concerns.
+    st.markdown(f'<div class="section">{UI["home_news"][lang]}</div>', unsafe_allow_html=True)
+    who = {}
+    for k in keys:
+        for n in relevant_news(ClientFile(**st.session_state.clients[k]["data"]), lang):
+            who.setdefault(n["id"], []).append(label_of(k, lang).split(":")[0])
+    rows = ""
+    for n in sorted(NEWS, key=lambda x: x["date"], reverse=True)[:6]:
+        names = "".join(f"<span>{x}</span>" for x in who.get(n["id"], [])) or f'<em>{UI["news_nobody"][lang]}</em>'
+        rows += (f'<div class="hnews"><div class="d">{date_txt(n["date"], lang)}</div>'
+                 f'<div><div class="t">{n["title"][lang]}</div><div class="d">{NEWS_GROUPS[n["group"]][lang]} · '
+                 f'{source_info(n["sources"][0])[0]}</div></div><div class="who">{names}</div></div>')
+    st.markdown(rows, unsafe_allow_html=True)
     st.stop()
 
 # ===========================================================================
@@ -768,9 +822,11 @@ banner_slot.markdown(f'''<div class="chead" style="--avbg:{_bg};--avfg:{_fg}"><d
 <div class="tags">{"".join(f'<span>{x}</span>' for x in tags)}</div></div></div>
 <div class="no">{UI["client_no"][lang]}<b>{no_of(cid)}</b></div></div>''', unsafe_allow_html=True)
 
+news_items = relevant_news(client, lang)
 tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_portfolio"][lang],
+                f"{UI['t_news'][lang]} ({len(news_items)})",
                 UI["t_sim"][lang], UI["t_brief"][lang], UI["t_file"][lang]])
-T_OVERVIEW, T_FLAGS, T_PORTFOLIO, T_SIM, T_BRIEF, T_FILE = tabs
+T_OVERVIEW, T_FLAGS, T_PORTFOLIO, T_NEWS, T_SIM, T_BRIEF, T_FILE = tabs
 with T_FILE:
     T_DATA, T_CHECKS, T_UPDATE = st.tabs([UI["t_docs"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})",
                                           UI["t_update"][lang]])
@@ -837,6 +893,18 @@ with T_FLAGS:
                     refs.append(f"[{src.split('/')[2]}]({src})")
             st.caption(UI["sources_lbl"][lang] + " : " + " · ".join(dict.fromkeys(refs)))
     st.caption(UI["not_shown"][lang])
+
+# ---- NEWS -------------------------------------------------------------------
+with T_NEWS:
+    st.caption(UI["news_intro"][lang].format(d=date_txt(NEWS_CHECKED, lang)))
+    groups = ["all"] + [g for g in NEWS_GROUPS if any(n["group"] == g for n in news_items)]
+    g = st.segmented_control(UI["t_news"][lang], groups, default="all", key=f"ngrp_{cid}_{lang}", label_visibility="collapsed",
+                             format_func=lambda k: UI["news_all"][lang] if k == "all" else NEWS_GROUPS[k][lang]) or "all"
+    shown = [n for n in news_items if g == "all" or n["group"] == g]
+    if not shown:
+        st.info(UI["news_none"][lang])
+    render_news(shown, lang)
+    st.caption(UI["news_rule"][lang])
 
 # ---- 3. BRIEF ---------------------------------------------------------------
 with T_BRIEF:
