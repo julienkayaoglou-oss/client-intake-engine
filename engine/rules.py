@@ -7,15 +7,17 @@ Each rule is a small function. It looks at the client and returns:
 
 Why plain code and not AI?
   - Same client -> always the same flags. The AI can vary from one run to the next.
-  - Every rule can be tested automatically (tests/test_rules.py).
+  - Every rule can be tested automatically (tests/test_engine.py).
   - A compliance officer can read the rule and its source and see exactly why a flag appeared.
 
-Every number comes from sources.py with N("..."), so each flag can show its justification.
+Every number comes from sources.py with N("..."). Every text comes from i18n.py with t("..."),
+so the same rule speaks English, French or German.
 """
 from dataclasses import dataclass, field
 from typing import Optional
 
 from .countries import COUNTRIES
+from .i18n import country, money, pct, t
 from .schema import ClientFile
 from .sources import N
 
@@ -46,9 +48,8 @@ def marginal_rate(revenu_imposable: float, parts: float) -> float:
 
 
 def total_cash(client: ClientFile) -> float:
-    s = client.statement
     cash = 0.0
-    for acc in s.accounts:
+    for acc in client.statement.accounts:
         if acc.account_type in ("compte_courant", "livret"):
             cash += acc.total_value
         else:
@@ -63,7 +64,7 @@ def has_account(client: ClientFile, account_type: str) -> bool:
 # ---------------------------------------------------------------------------
 # Flag 1: PER (retirement plan)
 # ---------------------------------------------------------------------------
-def rule_per(c: ClientFile) -> Optional[Flag]:
+def rule_per(c: ClientFile, lang="en") -> Optional[Flag]:
     a = c.avis
     if not a or a.revenu_imposable is None:
         return None
@@ -74,18 +75,14 @@ def rule_per(c: ClientFile) -> Optional[Flag]:
     eligible = [p.name for p in c.profile.people if p.age < N("per_max_deductible_age")]
     if not eligible:
         return None
-    saving = room * tmi
-    text = (f"Each €100 paid into a PER lowers income tax by about €{tmi * 100:.0f}. "
-            f"Unused room can be used for {N('per_carry_forward_years')} years. "
-            f"Only people under {N('per_max_deductible_age')} can deduct: {', '.join(eligible)}.")
+    talk = t("per.talk", lang, pct=f"{tmi * 100:.0f}", years=N("per_carry_forward_years"),
+             age=N("per_max_deductible_age"), names=", ".join(eligible))
     if a.revenus_source_etrangere:
-        text += (" Careful: part of the income is foreign (tax credit method), "
-                 "so the real saving is lower. Check with a tax specialist.")
+        talk += t("per.foreign", lang)
     return Flag(
-        "per", "Retirement plan (PER) to lower income tax", "high",
-        f"Marginal rate {tmi:.0%} and €{room:,.0f} of unused PER room on the tax notice "
-        f"(max tax saving about €{saving:,.0f}).",
-        text,
+        "per", t("per.title", lang), "high",
+        t("per.reason", lang, tmi=pct(tmi, lang), room=money(room, lang), saving=money(room * tmi, lang)),
+        talk,
         ["tax_brackets_2026", "per_min_marginal_rate", "per_carry_forward_years", "per_max_deductible_age"],
     )
 
@@ -93,21 +90,19 @@ def rule_per(c: ClientFile) -> Optional[Flag]:
 # ---------------------------------------------------------------------------
 # Flag 2: Investment income taxed at the flat tax -> better wrappers
 # ---------------------------------------------------------------------------
-def rule_wrappers(c: ClientFile) -> Optional[Flag]:
+def rule_wrappers(c: ClientFile, lang="en") -> Optional[Flag]:
     a = c.avis
     if not a:
         return None
     income = (a.revenus_capitaux_mobiliers or 0) + (a.plus_values_mobilieres or 0)
     if income <= N("investment_income_trigger"):
         return None
-    tax = income * N("pfu_rate")
     return Flag(
-        "wrappers", "Investment income taxed at 31.4%", "medium",
-        f"€{income:,.0f} of dividends, interest and gains declared. At today's flat tax rate "
-        f"({N('pfu_rate'):.1%}), the same income would cost about €{tax:,.0f} of tax.",
-        f"In a PEA (after {N('pea_years_for_tax_benefit')} years) only social charges apply. "
-        f"In assurance-vie, social charges stay at {N('assurance_vie_social_rate'):.1%} and are paid only "
-        f"when money is taken out. Ask which account produces this income.",
+        "wrappers", t("wrappers.title", lang), "medium",
+        t("wrappers.reason", lang, income=money(income, lang), rate=pct(N("pfu_rate"), lang, 1),
+          tax=money(income * N("pfu_rate"), lang)),
+        t("wrappers.talk", lang, years=N("pea_years_for_tax_benefit"),
+          av_rate=pct(N("assurance_vie_social_rate"), lang, 1)),
         ["pfu_rate", "assurance_vie_social_rate", "pea_years_for_tax_benefit", "investment_income_trigger"],
     )
 
@@ -115,7 +110,7 @@ def rule_wrappers(c: ClientFile) -> Optional[Flag]:
 # ---------------------------------------------------------------------------
 # Flag 3: High income surcharge (CEHR) and 20% minimum tax (CDHR)
 # ---------------------------------------------------------------------------
-def rule_high_income(c: ClientFile) -> Optional[Flag]:
+def rule_high_income(c: ClientFile, lang="en") -> Optional[Flag]:
     a = c.avis
     if not a or a.revenu_fiscal_reference is None:
         return None
@@ -124,10 +119,9 @@ def rule_high_income(c: ClientFile) -> Optional[Flag]:
     if a.revenu_fiscal_reference <= limit:
         return None
     return Flag(
-        "high_income", "High income surcharge (CEHR / CDHR)", "high",
-        f"Revenu fiscal de référence €{a.revenu_fiscal_reference:,.0f} is above €{limit:,}.",
-        "An extra 3-4% tax applies above this level, and a 20% minimum tax rate (CDHR) "
-        "for 2025 and 2026 income. One-off income (like selling a company) can push a client over.",
+        "high_income", t("high_income.title", lang), "high",
+        t("high_income.reason", lang, rfr=money(a.revenu_fiscal_reference, lang), limit=money(limit, lang)),
+        t("high_income.talk", lang),
         ["cehr_threshold_single", "cehr_threshold_couple"],
     )
 
@@ -135,7 +129,7 @@ def rule_high_income(c: ClientFile) -> Optional[Flag]:
 # ---------------------------------------------------------------------------
 # Flag 4: Too much in one company
 # ---------------------------------------------------------------------------
-def rule_concentration(c: ClientFile) -> Optional[Flag]:
+def rule_concentration(c: ClientFile, lang="en") -> Optional[Flag]:
     s = c.statement
     if not s or s.grand_total <= 0:
         return None
@@ -144,14 +138,13 @@ def rule_concentration(c: ClientFile) -> Optional[Flag]:
         for p in acc.positions:
             share = p.market_value / s.grand_total
             if p.asset_class == "equity" and share > N("single_stock_limit"):
-                big.append(f"{p.name} {share:.1%}")
+                big.append(f"{p.name} {pct(share, lang, 1)}")
     if not big:
         return None
     return Flag(
-        "concentration", "Too much in one company", "high",
-        f"Single stock above {N('single_stock_limit'):.0%} of all assets: {', '.join(big)}.",
-        "If this company falls, the whole plan suffers. Discuss reducing step by step, "
-        "and the tax cost of selling.",
+        "concentration", t("concentration.title", lang), "high",
+        t("concentration.reason", lang, limit=pct(N("single_stock_limit"), lang), items=", ".join(big)),
+        t("concentration.talk", lang),
         ["single_stock_limit"],
     )
 
@@ -159,7 +152,7 @@ def rule_concentration(c: ClientFile) -> Optional[Flag]:
 # ---------------------------------------------------------------------------
 # Flag 5: Too much cash
 # ---------------------------------------------------------------------------
-def rule_cash(c: ClientFile) -> Optional[Flag]:
+def rule_cash(c: ClientFile, lang="en") -> Optional[Flag]:
     s = c.statement
     if not s or s.grand_total <= 0:
         return None
@@ -168,107 +161,101 @@ def rule_cash(c: ClientFile) -> Optional[Flag]:
     if share <= N("cash_limit"):
         return None
     return Flag(
-        "cash", "High cash balance", "medium",
-        f"Cash and savings accounts: €{cash:,.0f}, which is {share:.1%} of all assets.",
-        "Ask what this cash is for (emergency fund, a house, fear of markets?). "
-        "Money that waits too long loses value to inflation.",
+        "cash", t("cash.title", lang), "medium",
+        t("cash.reason", lang, cash=money(cash, lang), share=pct(share, lang, 1)),
+        t("cash.talk", lang),
         ["cash_limit"],
     )
 
 
 # ---------------------------------------------------------------------------
-# Flag 6 (your idea 2): Assurance-vie and age 70
+# Flag 6: Assurance-vie and age 70
 # ---------------------------------------------------------------------------
-def rule_assurance_vie_70(c: ClientFile) -> Optional[Flag]:
-    before, after = N("av_allowance_before_70"), N("av_allowance_after_70")
+def rule_assurance_vie_70(c: ClientFile, lang="en") -> Optional[Flag]:
+    before, after = money(N("av_allowance_before_70"), lang), money(N("av_allowance_after_70"), lang)
     over_70 = [p for p in c.profile.people if p.age >= 70]
     closing = [p for p in c.profile.people if N("av_window_warning_age") <= p.age < 70]
     if over_70:
         names = ", ".join(f"{p.name} ({p.age})" for p in over_70)
         return Flag(
-            "assurance_vie_70", "Assurance-vie: client is over 70", "medium",
-            f"{names}: new money paid in from now on gets the smaller allowance.",
-            f"Before 70: €{before:,} tax-free per beneficiary. After 70: only €{after:,} in total, "
-            "but gains stay tax-free. Review beneficiaries and estate plan.",
+            "assurance_vie_70", t("av70.title_over", lang), "medium",
+            t("av70.reason_over", lang, names=names),
+            t("av70.talk_over", lang, before=before, after=after),
             ["av_allowance_before_70", "av_allowance_after_70"],
         )
     if closing:
-        names = ", ".join(f"{p.name} ({p.age}, {70 - p.age} years left)" for p in closing)
+        names = ", ".join(f"{p.name} ({t('av70.years_left', lang, age=p.age, left=70 - p.age)})" for p in closing)
         return Flag(
-            "assurance_vie_70", "Assurance-vie: the 'before 70' window is closing", "medium",
-            f"{names}.",
-            f"Money paid in before 70 passes up to €{before:,} per beneficiary tax-free. "
-            f"After 70 it is only €{after:,} in total. Consider funding assurance-vie now.",
+            "assurance_vie_70", t("av70.title_closing", lang), "medium",
+            names + ".",
+            t("av70.talk_closing", lang, before=before, after=after),
             ["av_allowance_before_70", "av_allowance_after_70", "av_window_warning_age"],
         )
     return None
 
 
 # ---------------------------------------------------------------------------
-# Flag 7 (your idea 3): Open a PEA early
+# Flag 7: Open a PEA early
 # ---------------------------------------------------------------------------
-def rule_open_pea(c: ClientFile) -> Optional[Flag]:
+def rule_open_pea(c: ClientFile, lang="en") -> Optional[Flag]:
     s = c.statement
     if not s or has_account(c, "pea"):
         return None
-    french_residents = [p for p in c.profile.people if p.country_of_residence == "FR"]
-    if not french_residents:
+    if not [p for p in c.profile.people if p.country_of_residence == "FR"]:
         return None  # only French tax residents can open a PEA
     invested = sum(p.market_value for acc in s.accounts if acc.account_type == "compte_titres"
                    for p in acc.positions if p.asset_class in ("equity", "fund"))
     if invested <= 0:
         return None
     return Flag(
-        "open_pea", "No PEA yet: open one early", "low",
-        f"€{invested:,.0f} of shares and funds in a normal account (compte-titres), and no PEA.",
-        f"The {N('pea_years_for_tax_benefit')}-year clock starts on the day the PEA is opened, even with a "
-        f"small amount. Limit €{N('pea_ceiling'):,} per person. Only EU shares and eligible funds fit in it.",
+        "open_pea", t("pea.title", lang), "low",
+        t("pea.reason", lang, invested=money(invested, lang)),
+        t("pea.talk", lang, years=N("pea_years_for_tax_benefit"), ceiling=money(N("pea_ceiling"), lang)),
         ["pea_years_for_tax_benefit", "pea_ceiling"],
     )
 
 
 # ---------------------------------------------------------------------------
-# Flag 8 (your idea 1): International client
+# Flag 8: International client
 # ---------------------------------------------------------------------------
-def rule_international(c: ClientFile) -> Optional[Flag]:
+def rule_international(c: ClientFile, lang="en") -> Optional[Flag]:
     links: dict[str, list[str]] = {}  # country -> ["Thomas: works there", ...]
     for p in c.profile.people:
         for code in p.nationalities:
-            links.setdefault(code, []).append(f"{p.name}: citizen")
+            links.setdefault(code, []).append(f"{p.name}: {t('intl.citizen', lang)}")
         if p.country_of_work:
-            links.setdefault(p.country_of_work, []).append(f"{p.name}: works there")
-        links.setdefault(p.country_of_residence, []).append(f"{p.name}: lives there")
+            links.setdefault(p.country_of_work, []).append(f"{p.name}: {t('intl.works', lang)}")
+        links.setdefault(p.country_of_residence, []).append(f"{p.name}: {t('intl.lives', lang)}")
     if c.avis and c.avis.pays_revenus_etrangers:
-        links.setdefault(c.avis.pays_revenus_etrangers, []).append("foreign income on tax notice")
+        links.setdefault(c.avis.pays_revenus_etrangers, []).append(t("intl.income", lang))
     links.pop("FR", None)
+    links.pop("Other", None)
     if not links:
         return None
 
     lines, urls = [], []
     for code, why in links.items():
         info = COUNTRIES.get(code)
-        header = f"**{info['name'] if info else code}** ({'; '.join(why)})"
+        header = f"**{country(code, lang)}** ({'; '.join(why)})"
         if info and info["status"] == "ready":
-            points = "".join(f"\n- {pt['text']}" for pt in info["points"])
-            asks = " / ".join(info["questions"])
-            lines.append(f"{header}:{points}\n- *Ask:* {asks}")
+            points = "".join(f"\n- {pt['text'][lang]}" for pt in info["points"])
+            asks = " / ".join(info["questions"][lang])
+            lines.append(f"{header}:{points}\n- *{t('intl.ask', lang)}:* {asks}")
             urls += [pt["url"] for pt in info["points"] if pt["url"]]
         else:
-            lines.append(f"{header}: not researched yet in our country table. "
-                         "Check the rules for this country manually.")
-    names = [COUNTRIES[c]["name"] if c in COUNTRIES else c for c in links]
+            lines.append(f"{header}: {t('intl.unknown', lang)}")
     return Flag(
-        "international", "International client", "high",
-        "Links to other countries: " + ", ".join(names) + ".",
+        "international", t("intl.title", lang), "high",
+        t("intl.reason", lang, names=", ".join(country(c_, lang) for c_ in links)),
         "\n\n".join(lines),
         sorted(set(urls)),
     )
 
 
 # ---------------------------------------------------------------------------
-# YOUR RULE: an empty slot for your own idea (optional). See the guide.
+# YOUR RULE: an empty slot for your own idea (optional). See the README.
 # ---------------------------------------------------------------------------
-def rule_my_rule(c: ClientFile) -> Optional[Flag]:
+def rule_my_rule(c: ClientFile, lang="en") -> Optional[Flag]:
     return None
 
 
@@ -280,6 +267,6 @@ ALL_RULES = [
 PRIORITY = {"high": 0, "medium": 1, "low": 2}
 
 
-def run_rules(client: ClientFile) -> list[Flag]:
-    flags = [f for rule in ALL_RULES if (f := rule(client)) is not None]
+def run_rules(client: ClientFile, lang: str = "en") -> list[Flag]:
+    flags = [f for rule in ALL_RULES if (f := rule(client, lang)) is not None]
     return sorted(flags, key=lambda f: PRIORITY[f.priority])

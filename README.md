@@ -5,8 +5,16 @@ and their **bank statement**. This tool reads both, checks the numbers, finds th
 discuss, and writes a **one-page first meeting brief** for the advisor.
 
 **Live demo:** https://client-intake-engine.streamlit.app/
-3 fictional clients, client overview with charts, advisor flags with sources, a one-page brief you can
-download as PDF. The AI is switched off on the public demo, so it costs nothing.
+3 fictional clients, a search bar, an **Add a client** page, donut charts with € and %, advisor flags with
+sources, a one-page brief you can download as PDF, and the whole app in **English, French and German**.
+The AI is switched off on the public demo, so it costs nothing.
+
+### How to add a client
+- **Type the numbers (free):** copy the boxes of the tax notice and the bank accounts into a form. No AI.
+- **Upload documents (AI):** the AI reads the avis d'impôt and the statement. Locked on the public demo.
+- **Open a saved client file:** every client can be downloaded as a small `.json` file and opened again later.
+
+Clients you add stay only in your browser tab (nothing is stored on a server). Use fictional data only.
 
 All data in this project is **fictional**.
 
@@ -70,13 +78,14 @@ inventing anything.
    streamlit run app.py
    ```
    Your browser opens the dashboard.
-4. **Connect the AI** (only needed to read your own PDFs and write the brief). Pick one:
-   - **Option A (simplest):** install Anthropic's command line tool `ant` and run `ant auth login`.
-     You sign in with your Claude Console account in the browser. No key to copy.
-   - **Option B:** create an API key at console.anthropic.com. Copy `.env.example` to a new file
-     called `.env` and paste the key after `ANTHROPIC_API_KEY=`.
-     The `.env` file stays on your computer and is never uploaded (it is in `.gitignore`).
-     **Never paste your key in a chat or in the code.**
+4. **Connect the AI** (only needed to read your own PDFs and write the brief with AI):
+   create an API key at console.anthropic.com, copy `.env.example` to a new file called `.env` and
+   paste the key after `ANTHROPIC_API_KEY=`. The `.env` file stays on your computer and is never uploaded
+   (it is in `.gitignore`). **Never paste your key in a chat or in the code.**
+5. **AI on the online demo (optional, costs money per use):** in Streamlit Cloud, open the app's
+   Settings > Secrets and add `ANTHROPIC_API_KEY = "..."` **and** `APP_PASSWORD = "..."`. The AI then
+   works only after the owner types the password in the sidebar, so visitors cannot spend your money.
+   Set a monthly spending limit in the Anthropic Console first.
 
 ## Run the tests
 ```
