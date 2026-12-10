@@ -41,7 +41,7 @@ SAMPLE_ORDER = ["mercier", "durand", "martin"]
 FIRST_NO = 100241  # client numbers start here (fictional)
 
 # Chart colours: one fixed colour per category (validated palette, colour-blind safe in this order).
-PALETTE = ["#0f7f5c", "#c9822b", "#2f6db3", "#b8462f", "#1d93a6", "#7656a8", "#7a9a2e", "#c45f86"]  # validated
+PALETTE = ["#3d4fb8", "#d08a3c", "#1d93a6", "#c45f86", "#7656a8", "#7a9a2e", "#2f6db3", "#b8462f"]  # validated
 ACCOUNT_ORDER = ["compte_courant", "livret", "compte_titres", "pea", "assurance_vie", "per", "other"]
 CLASS_ORDER = ["cash", "fonds_euros", "bond", "fund", "equity", "other"]
 
@@ -192,6 +192,18 @@ LOOKS = {
 .kpi:nth-child(3n+3) {background:#ece7fb;}
 .kpi .l {color:#4f5a8f;}
 .kpi .ic {display:none;}
+/* depth: soft shadows instead of grey borders */
+[class*="st-key-card_"]:not([class*="st-key-card___new__"]) {border-color:#eceef6 !important;}
+[class*="st-key-card_"]:not([class*="st-key-card___new__"]), [class*="st-key-flag_"] {border-top-color:#eceef6 !important; border-right-color:#eceef6 !important;
+    border-bottom-color:#eceef6 !important;
+    box-shadow:0 1px 2px rgba(31,41,99,.04), 0 8px 24px rgba(31,41,99,.06);}
+[class*="st-key-card_"]:not([class*="st-key-card___new__"]):hover {transform:translateY(-2px);
+    box-shadow:0 2px 4px rgba(31,41,99,.06), 0 14px 32px rgba(31,41,99,.10);}
+[class*="st-key-card___new__"] {background:#f7f8fd; border-color:#c9cff3;}
+.hello, .chead {box-shadow:0 12px 30px rgba(47,60,150,.18);}
+/* sidebar on indigo */
+.brand .mark {background:#fff;} .brand .name {color:#fff;} .brand small {color:#c9cff3;}
+[data-testid="stSidebar"] a {color:#c9cff3 !important;}
 """,
     # C: warm. Cream page, coloured top on each client card, coral touches.
     "c": """

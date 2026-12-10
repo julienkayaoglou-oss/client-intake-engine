@@ -13,5 +13,9 @@ showWidgetBorder = true
 linkColor = "#3d4fb8"
 
 [theme.sidebar]
-backgroundColor = "#f6f7fc"
-secondaryBackgroundColor = "#eceefa"
+backgroundColor = "#232d78"
+secondaryBackgroundColor = "#2f3a8c"
+textColor = "#eef0fb"
+primaryColor = "#5b6cf0"
+borderColor = "#3d4799"
+linkColor = "#c9cff3"
