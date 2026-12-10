@@ -22,6 +22,7 @@ from engine.brief import quick_brief
 from engine.countries import COUNTRIES, COUNTRY_CHOICES
 from engine.i18n import LANGS, country, money, pct, t
 from engine import livenews, market as mkt
+from engine.presentation import build_pdf, build_pptx
 from engine.portfolio import MARKETS, SECTORS, annual_income, apply_live, positions_table
 from engine import simulate as sim
 from engine.report import brief_to_pdf
@@ -570,6 +571,12 @@ def render_steps():
                      f'<span style="color:#6b736f;font-size:.88rem">{text}</span></div>', unsafe_allow_html=True)
 
 
+def num_fr(x, lang, dec=1):
+    """12345.6 -> '12 345,6' in French and German, '12,345.6' in English."""
+    txt = f"{x:,.{dec}f}"
+    return txt if lang == "en" else txt.replace(",", " ").replace(".", ",")
+
+
 def rate_txt(x, lang):
     """1.7 % with the right decimals: 0.017 -> '1,7 %', 0.0263 -> '2,63 %'."""
     txt = f"{x * 100:.2f}".rstrip("0").rstrip(".")
@@ -841,7 +848,7 @@ statement = Statement(**base["statement"])
 # ---- Client banner + profile form (facts that are not on the documents) -----
 title, _, desc = label_of(cid, lang).partition(":")
 banner_slot = st.empty()
-_, pop_col = st.columns([5, 1])
+_, exp_col, pop_col = st.columns([4, 1, 1])
 with pop_col.popover(UI["edit_profile"][lang], width="stretch"):
     st.caption(UI["form_help"][lang])
     people = []
@@ -904,6 +911,54 @@ banner_slot.markdown(f'''<div class="chead" style="--avbg:{_bg};--avfg:{_fg}"><d
 <div class="no">{UI["client_no"][lang]}<b>{no_of(cid)}</b></div></div>''', unsafe_allow_html=True)
 
 news_items = relevant_news(client, lang)
+
+# ---- CLIENT PRESENTATION (PowerPoint and PDF) -------------------------------
+def make_deck():
+    from datetime import date
+    by_account_, by_class_ = asset_split(statement)
+    prow_ = sorted(positions_table(statement), key=lambda r: -r["value"])
+    cash_share_ = cash / total
+    return {
+        "title": title, "subtitle": desc.strip(), "client_no": str(no_of(cid)),
+        "date": date.today().strftime("%d/%m/%Y") if lang != "en" else date.today().isoformat(),
+        "labels": {k: UI[f"deck_{k}"][lang] for k in ("cover_kicker", "client_no", "kpis", "split", "positions",
+                                                        "topics", "news", "sources")},
+        "kpis": [(UI["k_assets"][lang], money(statement.grand_total, lang), UI["kpi_assets_sub"][lang]),
+                 (UI["k_income_year"][lang], money(income["total"], lang), UI["k_income_year_sub"][lang]),
+                 (f"{UI['k_income'][lang]} {avis.annee_revenus}", money(avis.revenu_imposable, lang), UI["kpi_income_sub"][lang]),
+                 (UI["k_tmi"][lang], pct(tmi, lang) if tmi is not None else "-", UI["kpi_tmi_sub"][lang]),
+                 (UI["k_per"][lang], money(per_room, lang), UI["kpi_per_sub"][lang]),
+                 (UI["k_cash"][lang], pct(cash_share_, lang), UI["kpi_cash_sub"][lang]),
+                 (UI["k_stock"][lang], pct(top_stock[1] / total, lang) if top_stock else "-",
+                  top_stock[0] if top_stock else UI["no_stock"][lang])],
+        "kpi_note": live_txt,
+        "donuts": [(UI["chart_accounts"][lang], [(ACCOUNT_LABELS[k][lang], by_account_[k]) for k in ACCOUNT_ORDER if by_account_.get(k)]),
+                   (UI["chart_classes"][lang], [(CLASS_LABELS[k][lang], by_class_[k]) for k in CLASS_ORDER if by_class_.get(k)])],
+        "positions": ([UI["col_position"][lang], UI["col_sector"][lang], UI["col_market"][lang], UI["col_qty"][lang],
+                       UI["col_value"][lang], UI["col_weight"][lang]],
+                      [[r["name"], SECTORS[r["sector"]][lang], MARKETS[r["market"]][lang],
+                        num_fr(r["quantity"], lang, 0) if r["quantity"] else "–", money(r["value"], lang), pct(r["weight"], lang)]
+                       for r in prow_]),
+        "positions_note": live_txt,
+        "topics": [((f.priority, UI[f.priority.upper()][lang]), f.title, f.reason, f.talking_point) for f in flags],
+        "news": [(date_txt(n["date"], lang), n["title"][lang], " ".join(n["why"])) for n in news_items],
+        "sources_lines": [UI["deck_src1"][lang], UI["deck_src2"][lang], UI["deck_src3"][lang], UI["news_rule"][lang],
+                          UI["past_perf"][lang]],
+    }
+
+
+with exp_col.popover(UI["deck_btn"][lang], icon=":material/slideshow:", width="stretch"):
+    st.caption(UI["deck_help"][lang])
+    if st.button(UI["deck_make"][lang], key=f"deck_make_{cid}", type="primary", width="stretch"):
+        deck = make_deck()
+        st.session_state[f"deck_{cid}"] = (build_pptx(deck), build_pdf(deck))
+    if f"deck_{cid}" in st.session_state:
+        pptx_bytes, pdf_bytes = st.session_state[f"deck_{cid}"]
+        fname = plain(title).replace(" ", "_")
+        st.download_button("PowerPoint", pptx_bytes, f"{fname}.pptx", icon=":material/download:", width="stretch",
+                           mime="application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        st.download_button("PDF", pdf_bytes, f"{fname}.pdf", icon=":material/download:", width="stretch",
+                           mime="application/pdf")
 tabs = st.tabs([UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", UI["t_portfolio"][lang],
                 f"{UI['t_news'][lang]} ({len(news_items)})",
                 UI["t_sim"][lang], UI["t_brief"][lang], UI["t_file"][lang]])
@@ -1204,19 +1259,92 @@ with T_SIM:
             st.success(UI[key][lang].format(d=money(r["difference"], lang)))
             st.caption(UI["rule_thumb"][lang])
 
-    # 3. Portfolio
+    # 3. Portfolio: buy any share or fund, sell part of the biggest share, see what changes
     with st.container(border=True):
         st.markdown(f"#### {UI['sim_pf_t'][lang]}")
-        cash_now = sum(a.total_value for a in statement.accounts if a.account_type in ("compte_courant", "livret"))
-        c1, c2 = st.columns([2, 1])
-        invest = c1.slider(UI["sim_invest"][lang], 0, int(cash_now), 0, 1000, format="%d €", key=f"{cid}_inv")
-        target = c2.selectbox(UI["sim_target"][lang], ["assurance_vie", "pea", "compte_titres"],
-                              format_func=lambda k: ACCOUNT_LABELS[k][lang], key=f"{cid}_target")
+        st.caption(UI["buy_help"][lang])
+        bkey = f"basket_{cid}"
+        basket = st.session_state.setdefault(bkey, [])
+        q = st.text_input(UI["buy_search"][lang], key=f"{cid}_q", placeholder=UI["buy_search_ph"][lang])
+        results = cached_search(q) if q else []
+        if q and not results:
+            st.caption(UI["buy_no_result"][lang])
+        if results:
+            pick = st.selectbox(UI["buy_pick"][lang], range(len(results)), key=f"{cid}_pick",
+                                format_func=lambda i: f'{results[i]["name"]} · {results[i]["symbol"]} · {results[i]["exchange"]}')
+            r = results[pick]
+            hist = cached_history(r["symbol"])
+            qt, _ = cached_quote(r["symbol"])
+            rate = cached_rate(qt["currency"]) if qt else None
+            if not (qt and rate):
+                st.warning(UI["buy_no_price"][lang])
+            else:
+                price_eur = qt["price"] * rate
+                h1, h2 = st.columns([3, 2], gap="large")
+                with h1:
+                    if hist:
+                        dfh = pd.DataFrame(hist, columns=["date", "close"])
+                        dfh["date"] = pd.to_datetime(dfh["date"])
+                        line = alt.Chart(dfh).mark_line(color="#3d4fb8", strokeWidth=2).encode(
+                            x=alt.X("date:T", title=None, axis=alt.Axis(format="%b %y", grid=False)),
+                            y=alt.Y("close:Q", title=qt["currency"], scale=alt.Scale(zero=False)),
+                            tooltip=[alt.Tooltip("date:T", title="Date", format="%d/%m/%Y"),
+                                     alt.Tooltip("close:Q", title=qt["currency"], format=",.2f")])
+                        st.altair_chart(line.properties(height=220).configure(background="transparent")
+                                        .configure_view(stroke=None), width="stretch")
+                        change = hist[-1][1] / hist[0][1] - 1 if hist[0][1] else 0
+                        st.caption(UI["buy_chart_cap"][lang].format(c=f"{change * 100:+.0f} %"))
+                with h2:
+                    sector = mkt.YAHOO_SECTORS.get(r["sector"], "unknown") if r["type"] == "EQUITY" else "diversified"
+                    kpi_cards([(UI["col_price"][lang], f"{price_eur:,.2f} €".replace(",", " ").replace(".", ",")
+                                if lang != "en" else f"€{price_eur:,.2f}", r["exchange"], False)])
+                    amount = st.number_input(UI["buy_amount"][lang], 0, 10_000_000, 10_000, 1000, key=f"{cid}_amt")
+                    st.caption(UI["buy_shares"][lang].format(n=num_fr(amount / price_eur, lang)))
+                    acct = st.selectbox(UI["sim_target"][lang], ["compte_titres", "pea", "assurance_vie"],
+                                        format_func=lambda k: ACCOUNT_LABELS[k][lang], key=f"{cid}_acct")
+                    if st.button(UI["buy_add"][lang], icon=":material/add_shopping_cart:", type="primary", width="stretch"):
+                        basket.append({"symbol": r["symbol"], "name": r["name"], "amount": float(amount),
+                                       "price_eur": price_eur, "account": acct,
+                                       "asset_class": "equity" if r["type"] == "EQUITY" else "fund",
+                                       "sector": sector, "market": mkt.market_of(r["symbol"]), "exchange": r["exchange"]})
+                        st.rerun()
         sell = 0.0
         if top_stock:
             sell = st.slider(UI["sim_sell"][lang].format(name=top_stock[0]), 0, 100, 0, 5, format="%d%%",
                              key=f"{cid}_sell") / 100
-        new_client, info = sim.portfolio_what_if(client, invest, target, sell)
+        if basket:
+            st.markdown(f"**{UI['buy_basket'][lang]}**")
+            st.dataframe(pd.DataFrame([{UI["col_position"][lang]: b["name"], UI["col_exchange"][lang]: b["exchange"],
+                                        UI["col_account"][lang]: ACCOUNT_LABELS[b["account"]][lang],
+                                        UI["col_value"][lang]: money(b["amount"], lang),
+                                        UI["col_qty"][lang]: num_fr(b["amount"] / b["price_eur"], lang)}
+                                       for b in basket]), hide_index=True, width="stretch")
+            if st.button(UI["buy_clear"][lang], icon=":material/delete:"):
+                st.session_state[bkey] = []
+                st.rerun()
+            # One-year path of each line, base 100, to compare them on one chart
+            perf = []
+            for b in basket:
+                h = cached_history(b["symbol"])
+                if h:
+                    perf += [{"date": d, "value": v / h[0][1] * 100, "name": b["name"]} for d, v in h]
+            if perf:
+                dfp = pd.DataFrame(perf)
+                dfp["date"] = pd.to_datetime(dfp["date"])
+                names = list(dict.fromkeys(b["name"] for b in basket))[:len(PALETTE)]
+                ch = alt.Chart(dfp[dfp["name"].isin(names)]).mark_line(strokeWidth=2).encode(
+                    x=alt.X("date:T", title=None, axis=alt.Axis(format="%b %y", grid=False)),
+                    y=alt.Y("value:Q", title=UI["buy_base100"][lang], scale=alt.Scale(zero=False)),
+                    color=alt.Color("name:N", scale=alt.Scale(domain=names, range=PALETTE[:len(names)]),
+                                    legend=alt.Legend(orient="bottom", title=None)),
+                    tooltip=["name:N", alt.Tooltip("date:T", format="%d/%m/%Y"), alt.Tooltip("value:Q", format=".0f")])
+                st.markdown(f"**{UI['buy_perf'][lang]}**")
+                st.altair_chart(ch.properties(height=240).configure(background="transparent").configure_view(stroke=None),
+                                width="stretch")
+                st.caption(UI["past_perf"][lang])
+        new_client, info = sim.buy_basket(client, basket, sell)
+        if info["missing"] > 0:
+            st.warning(UI["buy_missing"][lang].format(m=money(info["missing"], lang)))
         new_total = new_client.statement.grand_total or 1
         new_stocks = [p.market_value for a in new_client.statement.accounts for p in a.positions
                       if p.asset_class == "equity"]
@@ -1242,6 +1370,7 @@ with T_SIM:
             if rid not in old_flags:
                 lines.append(f"- {f.title}: **{UI['flag_new'][lang]}**")
         st.markdown("\n".join(lines) or "-")
+        st.caption(UI["news_rule"][lang])
 
 # ---- UPDATE THE DOCUMENTS OF THIS CLIENT ------------------------------------
 with T_UPDATE:

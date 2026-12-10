@@ -107,3 +107,49 @@ def portfolio_what_if(c: ClientFile, invest_cash: float, target: str, sell_share
         acc.total_value -= tax
     s.grand_total = sum(acc.total_value for acc in s.accounts)
     return new, {"moved": moved, "sold": sold, "tax": tax}
+
+
+def buy_basket(c: ClientFile, basket: list, sell_share: float = 0.0) -> tuple[ClientFile, dict]:
+    """
+    Simulate buying shares or funds, paid with the client's cash (current account first, then savings accounts).
+    basket: [{"name", "amount" (euros), "price_eur", "account" (pea, compte_titres, assurance_vie),
+              "asset_class" (equity or fund), "sector", "market", "exchange"}]
+    sell_share: 0 to 1, part of the biggest single stock sold first (its money stays as cash in its account).
+    Nothing is bought without cash: if cash is missing, the purchase is cut and 'missing' says how much.
+    """
+    new, info = portfolio_what_if(c, 0, "compte_titres", sell_share)
+    s = new.statement
+    cash_pool = sum(a.total_value for a in s.accounts if a.account_type in ("compte_courant", "livret"))
+    cash_pool += sum(a.cash_value for a in s.accounts if a.account_type not in ("compte_courant", "livret"))
+    spent, missing = 0.0, 0.0
+    for item in basket:
+        amount = min(item["amount"], cash_pool - spent)
+        missing += item["amount"] - amount
+        if amount <= 0:
+            continue
+        # take the money: cash inside investment accounts first (e.g. after a sale), then current account, then livrets
+        left = amount
+        for kinds in (("compte_titres", "pea", "assurance_vie", "per", "other"), ("compte_courant",), ("livret",)):
+            for acc in s.accounts:
+                if acc.account_type not in kinds or left <= 0:
+                    continue
+                avail = acc.cash_value if kinds[0] == "compte_titres" else acc.total_value
+                take = min(avail, left)
+                if take <= 0:
+                    continue
+                acc.cash_value = max(acc.cash_value - take, 0)
+                acc.total_value -= take
+                left -= take
+        dest = next((a for a in s.accounts if a.account_type == item["account"]), None)
+        if dest is None:
+            dest = Account(account_name="Simulation", account_type=item["account"], owner="-", total_value=0)
+            s.accounts.append(dest)
+        dest.positions.append(Position(name=item["name"], asset_class=item.get("asset_class", "equity"),
+                                       market_value=amount, cost_basis=amount,
+                                       quantity=round(amount / item["price_eur"], 4) if item.get("price_eur") else None,
+                                       sector=item.get("sector") or None, market=item.get("market") or None,
+                                       exchange=item.get("exchange") or None))
+        dest.total_value += amount
+        spent += amount
+    s.grand_total = sum(acc.total_value for acc in s.accounts)
+    return new, {**info, "spent": spent, "missing": missing}

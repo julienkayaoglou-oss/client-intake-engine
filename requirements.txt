@@ -5,4 +5,5 @@ python-dotenv>=1.0
 streamlit>=1.50
 reportlab>=4.0
 yfinance>=0.2.54
+python-pptx>=1.0
 pytest>=8.0
