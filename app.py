@@ -7,6 +7,7 @@ What the advisor does:
   3. Read the results in the tabs: data, checks, flags, brief, sources
 """
 import json
+import os
 from pathlib import Path
 
 import streamlit as st
@@ -21,6 +22,11 @@ from engine.validator import run_checks
 load_dotenv()  # reads ANTHROPIC_API_KEY from the .env file on your computer
 st.set_page_config(page_title="Client Intake Engine", layout="wide")
 SAMPLE = json.loads((Path(__file__).parent / "sample_data" / "sample_client.json").read_text())
+SAMPLE_BRIEF = (Path(__file__).parent / "sample_data" / "sample_brief.md").read_text()
+
+# The AI is switched ON only if an API key is set. Without a key (like the public demo),
+# no AI is ever called, so it costs nothing.
+AI_ON = bool(os.getenv("ANTHROPIC_API_KEY"))
 
 st.title("Client Intake Engine")
 st.caption("France / Luxembourg private banking. Upload documents, get a first meeting brief. "
@@ -31,7 +37,11 @@ st.caption("France / Luxembourg private banking. Upload documents, get a first m
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.header("1. Client form")
-    use_sample = st.toggle("Use the sample client (no API key needed)", value=True)
+    if AI_ON:
+        use_sample = st.toggle("Use the sample client (no API key needed)", value=True)
+    else:
+        use_sample = True
+        st.info("Public demo: AI is off (no cost). Showing the fictional sample client.")
     defaults = SAMPLE["profile"]["people"]
     people = []
     for i in range(2):
@@ -57,8 +67,13 @@ with st.sidebar:
 st.header("2. Documents")
 avis, statement = None, None
 if use_sample:
-    st.info("Using the sample client: Hélène and Thomas Mercier (fictional). "
-            "Turn off the toggle on the left to upload your own PDFs.")
+    st.info("Sample client: Hélène and Thomas Mercier (fictional). Their documents: "
+            "a fake tax notice and a fake bank statement.")
+    data_dir = Path(__file__).parent / "sample_data"
+    with open(data_dir / "sample_avis_impot.pdf", "rb") as f1, open(data_dir / "sample_statement.pdf", "rb") as f2:
+        c1, c2 = st.columns(2)
+        c1.download_button("See the sample tax notice (PDF)", f1.read(), "sample_avis_impot.pdf")
+        c2.download_button("See the sample statement (PDF)", f2.read(), "sample_statement.pdf")
     avis = AvisImpot(**SAMPLE["avis"])
     statement = Statement(**SAMPLE["statement"])
 else:
@@ -127,17 +142,22 @@ with tab_flags:
             st.caption("Sources: " + " | ".join(refs))
 
 with tab_brief:
-    language = st.radio("Language", ["English", "French"], horizontal=True)
-    if st.button("Write the brief with AI", type="primary"):
-        from engine.brief import write_brief
-        with st.spinner("Writing..."):
-            try:
-                st.session_state.brief = write_brief(client, checks, flags, language)
-            except Exception as e:
-                st.error(f"Could not write the brief: {e}. Did you set your API key? See the guide.")
-    if "brief" in st.session_state:
-        st.markdown(st.session_state.brief)
-        st.download_button("Download brief (.md)", st.session_state.brief, "first_meeting_brief.md")
+    if not AI_ON:
+        st.caption("Public demo: AI is off. Below is an example of the brief the AI writes for the sample client "
+                   "(prepared in advance).")
+        st.markdown(SAMPLE_BRIEF)
+    else:
+        language = st.radio("Language", ["English", "French"], horizontal=True)
+        if st.button("Write the brief with AI", type="primary"):
+            from engine.brief import write_brief
+            with st.spinner("Writing..."):
+                try:
+                    st.session_state.brief = write_brief(client, checks, flags, language)
+                except Exception as e:
+                    st.error(f"Could not write the brief: {e}")
+        if "brief" in st.session_state:
+            st.markdown(st.session_state.brief)
+            st.download_button("Download brief (.md)", st.session_state.brief, "first_meeting_brief.md")
 
 with tab_sources:
     st.caption("Every number the engine uses. 'law' = fixed by law. 'policy' = our own choice. "
