@@ -174,20 +174,21 @@ LOOKS = {
     # D: between A and B. Soft mint page, a light green band on top, pastel number cards.
     "d": """
 .stApp, [data-testid="stHeader"] {background:#f6f7fc;}
-.hello, .chead {background:linear-gradient(0deg,#e3e7fb,#e3e7fb); border:none; border-radius:18px;}
+.hello, .chead {background:#2f3c96; border:none; border-radius:18px; color:#fff;}
 .hello {padding:1.5rem 1.8rem;}
 .chead {padding:1.3rem 1.6rem;}
-.hello h1, .chead h2 {color:#2b3893;}
-.hello p, .chead .sub, .chead .no {color:#4f5a8f;}
-.stats div {background:rgba(255,255,255,.75);}
-.chead .tags > span {background:rgba(255,255,255,.75);}
-.chead .cc {background:#fff;}
-.chead .av {background:#fff !important;}
-.kpi:nth-child(5n+1) {background:#e6eefb; border-color:transparent;}
-.kpi:nth-child(5n+2) {background:#e3f3ea; border-color:transparent;}
-.kpi:nth-child(5n+3) {background:#f0eafa; border-color:transparent;}
-.kpi:nth-child(5n+4) {background:#fcf1dc; border-color:transparent;}
-.kpi:nth-child(5n+5) {background:#fde9e3; border-color:transparent;}
+.hello h1, .chead h2, .chead .no b {color:#fff;}
+.hello p, .chead .sub, .chead .no {color:#c9cff3;}
+.stats div {background:rgba(255,255,255,.12); color:#c9cff3;} .stats b {color:#fff;}
+.chead .tags > span {background:rgba(255,255,255,.14); color:#fff;}
+.chead .cc {background:rgba(255,255,255,.2); color:#fff; border-color:transparent;}
+.chead .av {background:#fff !important; color:#2f3c96 !important;}
+/* number cards: one family of cool tints that sit well with indigo */
+.kpi {border-color:transparent;}
+.kpi:nth-child(3n+1) {background:#e6e9fc;}
+.kpi:nth-child(3n+2) {background:#e3eefb;}
+.kpi:nth-child(3n+3) {background:#ece7fb;}
+.kpi .l {color:#4f5a8f;}
 .kpi .ic {display:none;}
 """,
     # C: warm. Cream page, coloured top on each client card, coral touches.
@@ -205,7 +206,7 @@ LOOKS = {
 """,
 }
 st.markdown(f"<style>{LOOKS.get(LOOK, LOOKS['a'])}</style>", unsafe_allow_html=True)
-AV = [("#e6e9fb", "#3d4fb8"), ("#e3f3ea", "#16775c"), ("#fde9e3", "#c2412b"), ("#e6eefb", "#2a5ea8"), ("#f0eafa", "#6a4fa0"), ("#fcf1dc", "#a86400")]
+AV = [("#e6e9fc", "#3d4fb8"), ("#e3eefb", "#2a62a8"), ("#ece7fb", "#6a4fb0"), ("#e2f1f4", "#22708a"), ("#f3e6f3", "#8a4386")]
 
 
 # ---------------------------------------------------------------------------
