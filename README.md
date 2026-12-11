@@ -55,7 +55,7 @@ The AI is switched off on the public demo, so it costs nothing.
   reminders found in the documents (PEA 5 years, assurance-vie 8 years, age 70, 31 December) plus tasks, as a calendar file.
 - **Compare clients:** all clients side by side, sortable, with what each one owns.
 - **Update documents:** a new tax notice or bank statement can replace the old one on an existing client.
-- **2-minute tour:** a guided walk through 7 screens (button on the home page and in the sidebar), for a first visit.
+- **Guided tour:** 22 steps, one for every tab and every sub-tab, each with one sentence (button on the home page and in the sidebar).
 - **Consistent sample numbers:** the totals on each sample tax notice are computed by the app's own tax engine
   (`sample_data/make_samples.py`), so the notice, the "Income tax" tab and the brief show the same figures.
 

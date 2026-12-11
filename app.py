@@ -44,7 +44,7 @@ from engine.validator import run_checks
 from ui import pages, style as ui_style
 from ui.data import cached_company_news, cached_history, cached_official_news, cached_quote, cached_rate, cached_search, live_market
 from ui.forms import avis_form, country_fmt, statement_form
-from ui.nav import CLIENT_DIR, GITHUB, TOUR, label_of, load_samples, no_of, set_mode, tour_go
+from ui.nav import CLIENT_DIR, GITHUB, TOUR, label_of, load_samples, no_of, set_mode, tour_crumb, tour_go
 from ui.style import AV, PALETTE
 from ui.widgets import (ACCOUNT_ORDER, CLASS_ORDER, asset_split, date_txt, dec, donut, flag, initials, kpi_cards, ledger,
                         num_fr, plain, rate_txt, render_news)
@@ -260,7 +260,7 @@ banner_slot.markdown(f'''<div class="chead" style="--avbg:{_bg};--avfg:{_fg}"><d
 # ---- Guided tour: one box under the banner, with Back / Next / End ---------
 _ti = st.session_state.get("tour")
 if _ti is not None and TOUR[_ti][0] == cid:
-    _tt, _tx = UI["tour"][lang][_ti]
+    _tt, _tx = tour_crumb(_ti, lang), UI["tour"][lang][_ti]
     st.markdown(f'<div class="tour"><div class="k">{UI["tour_btn"][lang]} · {UI["tour_step"][lang].format(i=_ti + 1, n=len(TOUR))}</div>'
                 f'<h4>{_tt}</h4><p>{_tx}</p></div>', unsafe_allow_html=True)
     _b1, _b2, _, _b3 = st.columns([1, 1, 3, 1])
@@ -352,9 +352,11 @@ _tab_labels = [UI["t_overview"][lang], f"{UI['t_flags'][lang]} ({len(flags)})", 
                UI["t_portfolio"][lang], UI["t_know"][lang], f"{UI['t_news'][lang]} ({len(news_items)})",
                UI["t_sim"][lang], UI["t_estate"][lang], UI["t_brief2"][lang], UI["t_file"][lang]]
 _goto = st.session_state.get(f"tab_{cid}")
-_tab_default = {"overview": _tab_labels[0], "flags": _tab_labels[1], "map": _tab_labels[5], "estate": _tab_labels[8],
-                "brief": _tab_labels[9], "bilan": _tab_labels[2], "profile": _tab_labels[5], "kyc": _tab_labels[5], "track": _tab_labels[4],
-                "follow": _tab_labels[9]}.get(_goto) or (_tab_labels[3] if str(_goto).startswith("tax") else None)
+_tab_default = {"overview": _tab_labels[0], "flags": _tab_labels[1], "bilan": _tab_labels[2], "pf_now": _tab_labels[4],
+                "track": _tab_labels[4], "map": _tab_labels[5], "profile": _tab_labels[5], "kyc": _tab_labels[5],
+                "news": _tab_labels[6], "sim": _tab_labels[7], "estate": _tab_labels[8], "brief": _tab_labels[9],
+                "follow": _tab_labels[9]}.get(_goto) or (_tab_labels[3] if str(_goto).startswith("tax") else None) \
+    or (_tab_labels[10] if str(_goto).startswith("file") else None)
 _nk = st.session_state.get("nav_n", 0)
 tabs = st.tabs(_tab_labels, default=_tab_default, key=f"main_{cid}_{_nk}")
 T_OVERVIEW, T_FLAGS, T_BILAN, T_TAX, T_PORTFOLIO, T_KNOW, T_NEWS, T_SIM, T_ESTATE, T_BRIEF, T_FILE = tabs
@@ -363,7 +365,8 @@ with T_PORTFOLIO:
                                key=f"pf_{cid}_{_nk}")
 with T_TAX:
     _txt = UI["tx_t"][lang]
-    _txd = {"tax_rent": _txt[1], "tax_work": _txt[2], "tax_family": _txt[3], "tax_credits": _txt[4]}.get(_goto)
+    _txd = {"tax_rent": _txt[1], "tax_work": _txt[2], "tax_family": _txt[3], "tax_credits": _txt[4],
+            "tax_pas": _txt[5]}.get(_goto)
     TX_STEP, TX_RENT, TX_WORK, TX_FAM, TX_CRED, TX_PAS = st.tabs(_txt, default=_txd, key=f"tx_{cid}_{_nk}")
 with T_KNOW:
     T_MAP, T_KYC, T_PRO = st.tabs([UI["t_map"][lang], f'{UI["t_kyc"][lang]} ({pct(kyc_r["score"], lang)})', UI["t_profile"][lang]],
@@ -376,8 +379,9 @@ with T_BRIEF:
     T_NOTE, T_FOLLOW = st.tabs([UI["t_brief"][lang], UI["fu_t"][lang]],
                                default=UI["fu_t"][lang] if _goto == "follow" else None, key=f"brief_{cid}_{_nk}")
 with T_FILE:
-    T_DATA, T_CHECKS, T_UPDATE = st.tabs([UI["t_docs"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})",
-                                          UI["t_update"][lang]])
+    _fl = [UI["t_docs"][lang], f"{UI['t_checks'][lang]} ({n_ok}/{len(checks)})", UI["t_update"][lang]]
+    T_DATA, T_CHECKS, T_UPDATE = st.tabs(_fl, default={"file_checks": _fl[1], "file_update": _fl[2]}.get(_goto),
+                                         key=f"file_{cid}_{_nk}")
 
 # ---- 1. OVERVIEW ----------------------------------------------------------
 with T_OVERVIEW:

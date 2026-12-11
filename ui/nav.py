@@ -21,8 +21,32 @@ def set_mode(mode, pick=None):
 
 
 # Guided tour: (client, tab) for each step. Texts are in UI["tour"].
-TOUR = [("mercier", "overview"), ("mercier", "flags"), ("mercier", "tax"), ("mercier", "track"),
-        ("mercier", "map"), ("durand", "estate"), ("durand", "brief")]
+# Guided tour: every tab and every sub-tab, in screen order. (client, tab to open, tab label key, sub-tab label).
+# Sub-tab label: None, a UI key, or (UI key, index) for a list of labels. Texts: UI["tour"], one per step.
+TOUR = [("mercier", "overview", "t_overview", None), ("mercier", "flags", "t_flags", None),
+        ("mercier", "bilan", "t_bilan", None),
+        ("mercier", "tax_step", "t_tax", ("tx_t", 0)), ("mercier", "tax_rent", "t_tax", ("tx_t", 1)),
+        ("mercier", "tax_work", "t_tax", ("tx_t", 2)), ("mercier", "tax_family", "t_tax", ("tx_t", 3)),
+        ("mercier", "tax_credits", "t_tax", ("tx_t", 4)), ("mercier", "tax_pas", "t_tax", ("tx_t", 5)),
+        ("mercier", "pf_now", "t_portfolio", ("pf_tabs", 0)), ("mercier", "track", "t_portfolio", ("pf_tabs", 1)),
+        ("mercier", "map", "t_know", "t_map"), ("mercier", "kyc", "t_know", "t_kyc"),
+        ("mercier", "profile", "t_know", "t_profile"),
+        ("mercier", "news", "t_news", None), ("mercier", "sim", "t_sim", None),
+        ("durand", "estate", "t_estate", None),
+        ("durand", "brief", "t_brief2", "t_brief"), ("durand", "follow", "t_brief2", "fu_t"),
+        ("durand", "file_docs", "t_file", "t_docs"), ("durand", "file_checks", "t_file", "t_checks"),
+        ("durand", "file_update", "t_file", "t_update")]
+
+
+def tour_crumb(i, lang):
+    """'Impôt › Revenus fonciers': where this step of the tour is, with the same words as the tabs."""
+    _, _, main, sub = TOUR[i]
+    out = UI[main][lang]
+    if isinstance(sub, tuple):
+        out += " › " + UI[sub[0]][lang][sub[1]]
+    elif sub:
+        out += " › " + UI[sub][lang]
+    return out
 
 
 def tour_go(i=None):
@@ -30,7 +54,7 @@ def tour_go(i=None):
     if i is None or not 0 <= i < len(TOUR):
         st.session_state.pop("tour", None)
         return
-    who, tab = TOUR[i]
+    who, tab = TOUR[i][:2]
     st.session_state.tour = i
     st.session_state.next_pick = who
     st.session_state.mode = "view"
